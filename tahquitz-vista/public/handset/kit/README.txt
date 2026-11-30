@@ -1,6 +1,6 @@
 MERIDIAN HANDSET KIT
 ====================
-Generated 2026-11-30T21:44:31.448Z
+Generated 2026-11-30T21:50:22.353Z
 
 FILES
   HandsetCompact.tsx.txt   The handset UI: all three cabin tiers, keys, animations, backlight logic.

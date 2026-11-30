@@ -255,7 +255,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
       style={{ width: BOARD.w, height: BOARD.h, borderRadius: BOARD.r, border: '1px solid rgba(255,255,255,.22)', background: '#030305', fontFamily: theme.font, filter: sim6 ? 'url(#p6bit)' : undefined }}>
       {/* 6-bit posterize filter: 64 levels per channel */}
       <svg width="0" height="0" className="absolute">
-        <filter id="p6bit"><feComponentTransfer>
+        <filter id="p6bit" colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%"><feComponentTransfer>
           {(['R', 'G', 'B'] as const).map((c) => React.createElement(`feFunc${c}`, { key: c, type: 'discrete', tableValues: Array.from({ length: 64 }, (_, i) => (i / 63).toFixed(3)).join(' ') }))}
         </feComponentTransfer></filter>
       </svg>
@@ -283,7 +283,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
       <div id="first-stage" className="absolute overflow-hidden" onPointerDown={onStageDown} onPointerUp={onStageUp} onPointerLeave={() => { if (g.current?.hp) clearTimeout(g.current.hp); g.current = null; }}
         style={{ left: STAGE.x, top: STAGE.y, width: STAGE.w, height: STAGE.h, borderRadius: STAGE.r, background: 'rgba(255,255,255,.035)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)' }}>
         <AnimatePresence mode="wait">
-          <motion.div key={ambient ? 'ambient' : mode} className="absolute inset-0" initial={{ opacity: 0, y: 40, filter: 'blur(12px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -30, filter: 'blur(8px)' }} transition={{ duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}>
+          <motion.div key={ambient ? 'ambient' : mode} className="absolute inset-0" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}>
             {ambient ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center opacity-60">
                 <MapArt flight={flight} zoom={1.2} accent={accent} dim />
@@ -291,7 +291,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
               </div>
             ) : mode === 'home' ? (
               <div className="absolute inset-0">
-                <div className="relative h-[640px]">
+                <div className="relative h-[480px]">
                   {playing.art ? <img src={playing.art} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ maskImage: 'linear-gradient(black 55%, transparent)' }} />
                     : <div className="absolute inset-0" style={{ background: `linear-gradient(160deg, hsl(${playing.hue} 50% 30%), transparent)` }} />}
                   <AnimatePresence>{seek && (
@@ -301,26 +301,26 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
                     </motion.div>)}</AnimatePresence>
                   <p className="absolute left-14 top-10 text-[28px] tracking-[.25em] uppercase" style={{ color: accent }}>Now playing · {playing.kind}</p>
                 </div>
-                <div className="absolute left-14 right-14" style={{ top: 560 }}>
-                  <p className="text-[76px] font-semibold leading-none truncate">{playing.title}</p>
-                  <p className="text-[38px] text-white/60 mt-3 truncate">{playing.sub}</p>
-                  <div className="mt-10 h-[14px] rounded-full bg-white/12 overflow-hidden relative">
+                <div className="absolute left-14 right-14" style={{ top: 380 }}>
+                  <p className="text-[72px] font-semibold leading-none truncate">{playing.title}</p>
+                  <p className="text-[34px] text-white/60 mt-3 truncate">{playing.sub}</p>
+                  <div className="mt-7 h-[12px] rounded-full bg-white/12 overflow-hidden relative">
                     <motion.div className="absolute inset-y-0 left-0 rounded-full" animate={{ width: `${pct * 100}%` }} transition={{ ease: 'linear', duration: 1 }} style={{ background: `linear-gradient(90deg, ${accent}, ${accent2})` }} />
                   </div>
-                  <div className="flex justify-between text-[30px] text-white/55 tabular-nums mt-3"><span>{fmt(pos)}</span><span>-{fmt(Math.max(0, playing.duration - pos))}</span></div>
-                  <div className="flex justify-center gap-10 mt-4">
+                  <div className="flex justify-between text-[28px] text-white/55 tabular-nums mt-2"><span>{fmt(pos)}</span><span>-{fmt(Math.max(0, playing.duration - pos))}</span></div>
+                  <div className="flex justify-center gap-10 mt-2">
                     <SoftBtn id="first-rw" size={120} label="Rewind 15s" onPress={() => { cue('tick'); setPos((x) => clamp(x - 15, 0, playing.duration)); setSeek({ d: -1, n: Date.now() }); }}><MIcon name="rewind" size={60} /></SoftBtn>
                     <SoftBtn id="first-pp" size={120} label="Play / pause" onPress={() => { cue('select'); setIsPlaying((x) => !x); }}><MIcon name={isPlaying ? 'pause' : 'play'} size={60} /></SoftBtn>
                     <SoftBtn id="first-ff" size={120} label="Forward 15s" onPress={() => { cue('tick'); setPos((x) => clamp(x + 15, 0, playing.duration - 1)); setSeek({ d: 1, n: Date.now() }); }}><MIcon name="forward" size={60} /></SoftBtn>
                   </div>
                 </div>
                 <div className="absolute left-14 right-14 bottom-10">
-                  <p className="text-[26px] tracking-[.25em] uppercase text-white/45 mb-4">Up next</p>
+                  <p className="text-[24px] tracking-[.25em] uppercase text-white/45 mb-3">Up next</p>
                   <div className="flex gap-6">
                     {upNext.map((it) => (
                       <button key={it.title} onPointerDown={(e) => e.stopPropagation()} onClick={() => { cue('select'); setPlaying(it); setPos(0); setIsPlaying(true); flash('Playing on your screen'); }}
                         className="flex-1 rounded-[28px] overflow-hidden text-left bg-white/5 border border-white/10">
-                        <div className="h-[110px]" style={{ background: it.art ? `url(${it.art}) center/cover` : `hsl(${it.hue} 40% 25%)` }} />
+                        <div className="h-[84px]" style={{ background: it.art ? `url(${it.art}) center/cover` : `hsl(${it.hue} 40% 25%)` }} />
                         <p className="text-[26px] font-medium px-4 pt-2 truncate">{it.title}</p>
                         <p className="text-[20px] text-white/50 px-4 pb-3 truncate">{it.sub}</p>
                       </button>

@@ -22,7 +22,7 @@ export default function FirstClassPage() {
   const [theme, setTheme] = useState<Theme>(DEFAULT_THEME);
   const [lib, setLib] = useState<Library>(LIBRARY);
   const [loaded, setLoaded] = useState(false);
-  const [sim6, setSim6] = useState(true);
+  const [sim6, setSim6] = useState(false);
   const [dither, setDither] = useState(true);
   const [sound, setSound] = useState(true);
   const [haptic, setHaptic] = useState(true);
@@ -69,7 +69,7 @@ export default function FirstClassPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#04060a] text-white overflow-hidden" style={{ fontFamily: theme.font }}>
+    <main className="min-h-screen bg-[#04060a] text-white overflow-auto" style={{ fontFamily: theme.font }}>
       <h1 className="sr-only">Meridian First Class handset (Orbit dial)</h1>
       <header className="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-white/5">
         <div className="mr-3">
