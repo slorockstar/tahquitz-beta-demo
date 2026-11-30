@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "node scripts/export-kit.mjs",
+    "prebuild": "node scripts/export-kit.mjs && node scripts/build-first-assets.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

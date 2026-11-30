@@ -212,12 +212,15 @@ const KIT = [
   { f: 'HandsetDevPanel.tsx.txt', what: 'This Developer mode: brand editor, real-file metadata reader (ID3, video, image), exporter.', tag: 'Use as-is' },
   { f: 'volume-blade.html', what: 'Business liquid volume blade, standalone. No framework, ~3 KB. Open in any browser.', tag: 'Demo' },
   { f: 'README.txt', what: '5-step go-live guide and file map.', tag: 'Start here' },
+  { f: 'HandsetFirst.tsx.txt', what: 'First Class "Orbit" handset: glass donut dial, stage screen, 6-bit preview. Live at /demo/first.', tag: 'First Class' },
+  { f: 'firstHaptics.ts.txt', what: 'First Class haptic + sound cue table (motor frequency, duration, strength).', tag: 'First Class' },
+  { f: 'firstIcons.tsx.txt', what: 'First Class icon set (rounded line style, on/off slash variants).', tag: 'First Class' },
 ];
 
 /* ---------------- tiny zip writer (stored, no compression) ---------------- */
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = (d: Uint8Array) => { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-function zip(files: { name: string; text: string }[]): Blob {
+export function zip(files: { name: string; text: string }[]): Blob {
   const enc = new TextEncoder(); const parts: Uint8Array[] = []; const central: Uint8Array[] = []; let offset = 0;
   for (const f of files) {
     const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
@@ -493,6 +496,12 @@ import config from './meridian.config.json';
                   <p className="text-[9.5px] text-white/35 mt-2">Figma&apos;s native .fig format is closed, so the file is built by a plugin inside your Figma. The result is a normal, fully editable Figma file. Animations are shown as static states.</p>
                 </div>
               </div>
+
+              <a id="dev-first-link" href="/demo/first" className="block rounded-2xl border border-white/10 p-4 hover:border-white/40 transition" style={{ background: `linear-gradient(135deg, ${theme.primary}22, transparent)` }}>
+                <p className="text-[10px] uppercase tracking-widest text-white/50">New · First Class</p>
+                <p className="text-[14px] font-semibold mt-0.5">Meridian First · Orbit dial handset →</p>
+                <p className="text-[11px] text-white/60 mt-1">Full touch screen, glass donut dial with haptics, 6-bit panel preview. Includes its own Figma builder and Qt starter kit.</p>
+              </a>
 
               <p className="text-[9.5px] text-white/35 leading-relaxed">
                 Example system names are illustrative. Actual endpoints, message formats and PA-interrupt behaviour come from the IFE vendor&apos;s and airframer&apos;s interface documents (ICDs) for each aircraft; certification is still required.
