@@ -83,7 +83,7 @@ const TOUR: { t: string; b: string; c?: { x: number; y: number; r: number }; rec
   { t: 'The glass dial', b: 'Tap any glass key to jump to Home, Watch, Listen, Seat, Light or Map.', c: { x: DIAL.cx, y: DIAL.cy, r: 560 } },
   { t: 'Turn the ring', b: 'Slide your thumb around the glass. Each click is a haptic tick: volume, seat, light, or exploring the map.', c: { x: DIAL.cx, y: DIAL.cy, r: 560 }, demo: 'turn' },
   { t: 'The centre', b: 'Tap to play, pause or select. Press and hold to Swap what\u2019s on your seat screen with the handset.', c: { x: DIAL.cx, y: DIAL.cy, r: 200 } },
-  { t: 'Peek', b: 'Rest your thumb on the outer edge of the glass. Live previews fan out: slide to one, lift to open it.', c: { x: DIAL.cx, y: DIAL.cy, r: 560 }, demo: 'edge' },
+  { t: 'Peek', b: 'Rest your thumb on the outer edge of a glass key: its shortcuts fan out (Watch \u2192 movies, TV, games \u00b7 Light \u2192 dim, read, bright). Slide along the edge, lift to choose.', c: { x: DIAL.cx, y: DIAL.cy, r: 560 }, demo: 'edge' },
   { t: 'The screen above', b: 'Swipe for next, double-tap the picture to skip 15 seconds, press and hold for options.', rect: { ...STAGE } },
   { t: 'Sleep mode', b: 'Press and hold the Seat key: seat goes flat, lights off, crew get do-not-disturb. Tap the centre to wake.', c: { x: DIAL.cx, y: DIAL.cy + DIAL.ring, r: 150 } },
   { t: 'Always here', b: 'Back, Home and Call crew live at the top. Tap the seat screen name to Swap. Tap \u24d8 in the corner to see this again.', rect: { x: 40, y: 60, w: 1206, h: 160, r: 80 } },
@@ -105,8 +105,8 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   const [part, setPart] = useState<keyof Seat>('back');
   const [monitor, setMonitor] = useState<'movie' | 'map'>('movie');
   const [poi, setPoi] = useState(-1);
-  const [peek, setPeek] = useState<number | null>(null);
-  const peekRef = useRef(-1);
+  const [peek, setPeek] = useState<{ key: number; sel: number } | null>(null);
+  const peekRef = useRef<{ key: number; start: number; sel: number; n: number } | null>(null);
   const [sleep, setSleep] = useState(false);
   const [tour, setTour] = useState(-1);
   const holeT = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean }>({ t: null, fired: false });
@@ -193,7 +193,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
     st.timer = setTimeout(() => {
       const s = ringDrag.current; if (!s || s.travel > 8) return;
       s.held = true; s.timer = null;
-      if (s.edge) { cue('hardpress'); peekRef.current = keyAt(s.a); setPeek(peekRef.current); }
+      if (s.edge) { cue('hardpress'); const key = keyAt(s.a); const n = peekItems(key).length; const mid = Math.floor(n / 2); peekRef.current = { key, start: s.a, sel: mid, n }; setPeek({ key, sel: mid }); }
       else if (KEYS[keyAt(s.start)].mode === 'seat') enterSleep();
     }, edge ? 380 : 650);
     ringDrag.current = st;
@@ -202,7 +202,11 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
     const r = ringDrag.current; if (!r) return;
     const a = angleAt(toLocal(e)); let d = a - r.a; if (d > 180) d -= 360; if (d < -180) d += 360;
     r.a = a;
-    if (r.held) { if (r.edge) { const k = keyAt(a); if (k !== peekRef.current) { peekRef.current = k; setPeek(k); cue('tick'); } } return; }
+    if (r.held) {
+      const P = peekRef.current;
+      if (r.edge && P) { const dd = ((a - P.start + 540) % 360) - 180; const sel = clamp(Math.floor(P.n / 2) + Math.round(dd / 12), 0, P.n - 1); if (sel !== P.sel) { P.sel = sel; setPeek({ key: P.key, sel }); cue('tick'); } }
+      return;
+    }
     r.acc += d; r.travel += Math.abs(d);
     if (r.travel > 8) { if (r.timer) { clearTimeout(r.timer); r.timer = null; } setDragAngle(a); }
     while (r.acc >= 15) { r.acc -= 15; rotate(1); }
@@ -212,7 +216,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
     const r = ringDrag.current; ringDrag.current = null; setDragAngle(null);
     if (!r) return;
     if (r.timer) clearTimeout(r.timer);
-    if (r.held) { if (r.edge) { const k = peekRef.current; setPeek(null); peekRef.current = -1; if (k >= 0) { cue('select'); go(KEYS[k].mode, k); } } return; }
+    if (r.held) { const P = peekRef.current; peekRef.current = null; setPeek(null); if (r.edge && P) { cue('select'); peekItems(P.key)[P.sel]?.run(); } return; }
     if (r.travel > 8) return;
     pressKey(keyAt(r.start));
   };
@@ -251,6 +255,41 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   const enterSleep = () => { cue('hardpress'); setSleep(true); setSeat(SEAT_PRESETS['Lay flat']); setLight(0); setIsPlaying(false); setSheet(false); setCall(false); };
   const exitSleep = () => { cue('wake'); setSleep(false); setSeat(SEAT_PRESETS.Relax); bumpIdle(); flash('Good morning'); };
   const endTour = () => { setTour(-1); try { localStorage.setItem(LS_TOUR, '1'); } catch { /* private mode */ } };
+
+  /* Peek shortcuts: specific to each glass key. "Open <key>" sits in the middle. */
+  type PeekItem = { label: string; sub?: string; art?: string; hueX?: number; icon?: IconName; off?: boolean; big?: string; run: () => void };
+  const peekItems = (k: number): PeekItem[] => {
+    const m = KEYS[k].mode;
+    const open: PeekItem = { label: `Open ${KEYS[k].label}`, icon: KEYS[k].icon, run: () => go(m, k) };
+    const play = (it: Item) => () => { setPlaying(it); setPos(0); setIsPlaying(true); flash(`Playing ${it.title}`); go('home', 0); };
+    const art = (it: Item | undefined, sub: string): PeekItem[] => (it ? [{ label: it.title, sub, art: it.art, hueX: it.hue, run: play(it) }] : []);
+    let L: PeekItem[] = [], R: PeekItem[] = [];
+    if (m === 'home') {
+      L = [{ label: 'Back 15 s', icon: 'rewind', run: () => setPos((x) => clamp(x - 15, 0, playing.duration)) }, { label: isPlaying ? 'Pause' : 'Resume', icon: isPlaying ? 'pause' : 'play', run: () => setIsPlaying((x) => !x) }];
+      R = [...art(upNext[0], 'Up next'), ...art(upNext[1], 'Up next')];
+    } else if (m === 'watch') {
+      const cat = (c: 'Movies' | 'TV' | 'Games', icon: IconName): PeekItem => ({ label: c, icon, run: () => { setWatchCat(c); if (mode === 'watch') setCarousel(0); else go('watch', k); } });
+      L = [{ label: 'Continue', sub: playing.title, art: playing.art, hueX: playing.hue, run: () => go('home', 0) }, cat('Movies', 'watch')];
+      R = [cat('TV', 'watch'), cat('Games', 'games')];
+    } else if (m === 'listen') {
+      L = [...art(lib.Music[0], lib.Music[0]?.sub ?? ''), ...art(lib.Music[1], lib.Music[1]?.sub ?? '')];
+      R = [...art(lib.Music[2], lib.Music[2]?.sub ?? ''), { label: 'Shuffle', icon: 'music', run: () => { const it = lib.Music[Math.floor(Math.random() * lib.Music.length)]; if (it) play(it)(); } }];
+    } else if (m === 'seat') {
+      const pre = (n: string): PeekItem => ({ label: n, icon: 'seat', run: () => { setSeat(SEAT_PRESETS[n]); flash(n); } });
+      L = [pre('Upright'), pre('Relax')];
+      R = [pre('Lounge'), pre('Lay flat'), { label: 'Sleep', sub: 'Flat · dark · DND', icon: 'bell', run: enterSleep }];
+    } else if (m === 'light') {
+      const lv = (n: string, v: number): PeekItem => ({ label: n, big: v ? `${v}%` : undefined, icon: 'readingLight', off: !v, run: () => { setLight(v); flash(`Reading light · ${n}`); } });
+      L = [lv('Off', 0), lv('Dim', 25)];
+      R = [lv('Read', 70), lv('Bright', 100)];
+    } else {
+      const ni = nextPoi ? POIS.indexOf(nextPoi) : -1;
+      L = [{ label: 'Follow plane', icon: 'plane', run: () => { setPoi(-1); go('map', k); } }, { label: 'Time to London', big: eta, run: () => { setPoi(-1); go('map', k); } }];
+      R = [...(ni >= 0 ? [{ label: 'Next sight', sub: POIS[ni].name, icon: 'map' as IconName, run: () => { setPoi(ni); go('map', k); } }] : []),
+        { label: monitor === 'movie' ? 'Map on seat screen' : 'Movie on seat screen', icon: 'watch', run: swap }];
+    }
+    return [...L, open, ...R];
+  };
 
   /* ---------- stage gestures: swipe · double-tap seek · hard press ---------- */
   const g = useRef<{ x: number; y: number; t: number; hp: ReturnType<typeof setTimeout> | null; fired: boolean } | null>(null);
@@ -671,38 +710,38 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
         className="absolute right-[70px] bottom-[50px] w-[76px] h-[76px] rounded-full flex items-center justify-center text-[38px] italic text-white/55 hover:text-white transition"
         style={{ boxShadow: 'inset 0 0 0 2px rgba(255,255,255,.2)', fontFamily: 'Georgia, serif' }}>i</button>
 
-      {/* ---------- PEEK RING: live previews fan out above the dial ---------- */}
-      <AnimatePresence>{peek !== null && (
-        <motion.div className="absolute inset-0 pointer-events-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-          <div className="absolute inset-x-0 top-0" style={{ height: 1900, background: 'linear-gradient(transparent, rgba(0,0,0,.75) 45%)' }} />
-          {KEYS.map((k, i) => {
-            let a = segAngle(i) + 90; if (a > 180) a -= 360;
-            const th = a * 0.45 * (Math.PI / 180);
-            const x = DIAL.cx + 500 * Math.sin(th) - 100, y = DIAL.cy - 640 * Math.cos(th) - 300;
-            const on = peek === i;
-            const info = k.mode === 'home' ? { art: playing.art, hueX: playing.hue, sub: playing.title }
-              : k.mode === 'watch' ? { art: watchList[0]?.art, hueX: 220, sub: `${lib.Movies.length} movies · ${lib.TV.length} TV` }
-                : k.mode === 'listen' ? { art: lib.Music[0]?.art, hueX: 30, sub: lib.Music[0]?.title ?? 'Music' }
-                  : k.mode === 'seat' ? { big: `${Math.round(seat.back)}%`, hueX: hue, sub: 'Recline' }
-                    : k.mode === 'light' ? { big: light ? `${light}%` : 'Off', hueX: 45, sub: 'Reading light' }
-                      : { big: eta, hueX: 200, sub: 'to London' };
-            return (
-              <motion.div key={k.mode} className="absolute rounded-[32px] overflow-hidden"
-                style={{ left: x, top: y, width: 200, height: 240, background: 'rgba(14,18,28,.94)', boxShadow: on ? `0 0 0 3px ${accent}, 0 0 50px ${accent}` : 'inset 0 0 0 1px rgba(255,255,255,.15)' }}
-                initial={{ opacity: 0, scale: 0.6, y: 80 }} animate={{ opacity: 1, scale: on ? 1.18 : 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 22, delay: i * 0.03 }}>
-                <div className="h-[130px] relative flex items-center justify-center" style={{ background: 'art' in info && info.art ? `url(${info.art}) center/cover` : `linear-gradient(160deg, hsl(${info.hueX} 45% 28%), hsl(${info.hueX} 40% 10%))` }}>
-                  {'big' in info && <span className="text-[40px] font-semibold tabular-nums">{info.big}</span>}
-                  {!('art' in info && info.art) && !('big' in info) && <MIcon name={k.icon} size={64} />}
-                </div>
-                <div className="px-4 pt-3">
-                  <p className="text-[26px] font-semibold flex items-center gap-2"><MIcon name={k.icon} size={26} />{k.label}</p>
-                  <p className="text-[18px] text-white/55 truncate">{info.sub}</p>
-                </div>
-              </motion.div>
-            );
-          })}
-          <p className="absolute inset-x-0 text-center text-[26px] uppercase tracking-[.2em] text-white/60" style={{ top: 960 }}>Slide to choose · lift to open</p>
-        </motion.div>)}</AnimatePresence>
+      {/* ---------- PEEK RING: shortcuts for the glass key under your thumb ---------- */}
+      <AnimatePresence>{peek && (() => {
+        const items = peekItems(peek.key); const mid = Math.floor(items.length / 2); const K = KEYS[peek.key];
+        return (
+          <motion.div key="peek" className="absolute inset-0 pointer-events-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+            <div className="absolute inset-x-0 top-0" style={{ height: 1900, background: 'linear-gradient(transparent, rgba(0,0,0,.8) 40%)' }} />
+            <div className="absolute inset-x-0 text-center" style={{ top: 1000 }}>
+              <p className="text-[30px] font-semibold flex items-center justify-center gap-3" style={{ color: accent }}><MIcon name={K.icon} size={40} />{K.label} shortcuts</p>
+              <p className="text-[22px] uppercase tracking-[.2em] text-white/50 mt-1">Slide along the edge · lift to choose</p>
+            </div>
+            {items.map((it, i) => {
+              const th = (i - mid) * 18 * (Math.PI / 180);
+              const x = DIAL.cx + 640 * Math.sin(th) - 95, y = DIAL.cy - 640 * Math.cos(th) - 130;
+              const on = peek.sel === i; const isOpen = i === mid;
+              return (
+                <motion.div key={it.label + i} className="absolute rounded-[32px] overflow-hidden"
+                  style={{ left: x, top: y, width: 190, height: 220, background: isOpen ? 'rgba(255,255,255,.1)' : 'rgba(14,18,28,.95)', boxShadow: on ? `0 0 0 3px ${accent}, 0 0 50px ${accent}` : 'inset 0 0 0 1px rgba(255,255,255,.15)' }}
+                  initial={{ opacity: 0, scale: 0.5, y: 120 }} animate={{ opacity: 1, scale: on ? 1.16 : 1, y: 0 }} transition={{ type: 'spring', stiffness: 280, damping: 22, delay: Math.abs(i - mid) * 0.04 }}>
+                  <div className="h-[120px] relative flex items-center justify-center"
+                    style={{ background: it.art ? `url(${it.art}) center/cover` : isOpen ? 'transparent' : `linear-gradient(160deg, hsl(${it.hueX ?? hue} 40% 26%), hsl(${it.hueX ?? hue} 40% 10%))` }}>
+                    {!it.art && (it.big ? <span className="text-[40px] font-semibold tabular-nums">{it.big}</span> : it.icon && <MIcon name={it.icon} size={64} off={it.off} />)}
+                  </div>
+                  <div className="px-4 pt-3">
+                    <p className="text-[24px] font-semibold leading-tight truncate">{it.label}</p>
+                    {it.sub && <p className="text-[18px] text-white/55 truncate">{it.sub}</p>}
+                  </div>
+                </motion.div>
+              );
+            })}
+          </motion.div>
+        );
+      })()}</AnimatePresence>
 
       {/* ---------- SLEEP MODE ---------- */}
       <AnimatePresence>{sleep && (
