@@ -37,7 +37,7 @@ writeFileSync(join(qt, 'dither.png'), Buffer.concat([Buffer.from([137, 80, 78, 7
 
 // ---- source copies ----
 const kit = join(root, 'public/handset/kit');
-for (const f of ['HandsetFirst.tsx', 'firstHaptics.ts', 'firstIcons.tsx']) copyFileSync(join(root, 'components/dashboard', f), join(kit, f + '.txt'));
+for (const f of ['HandsetFirst.tsx', 'firstHaptics.ts', 'firstIcons.tsx', 'firstGlobe.tsx']) copyFileSync(join(root, 'components/dashboard', f), join(kit, f + '.txt'));
 
 writeFileSync(join(qt, 'icons.json'), JSON.stringify(names));
 console.log('[first-assets]', names.length, 'icons, dither.png, source copies');

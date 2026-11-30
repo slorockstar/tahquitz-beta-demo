@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import HandsetFirst, { BOARD } from '@/components/dashboard/HandsetFirst';
+import HandsetFirst, { BOARD, type FirstMood } from '@/components/dashboard/HandsetFirst';
 import DevPanel, { zip } from '@/components/dashboard/HandsetDevPanel';
 import { DEFAULT_THEME, LIBRARY, hexHue, type Theme, type Library } from '@/components/dashboard/HandsetCompact';
 
@@ -26,6 +26,7 @@ export default function FirstClassPage() {
   const [dither, setDither] = useState(true);
   const [sound, setSound] = useState(true);
   const [haptic, setHaptic] = useState(true);
+  const [mood, setMood] = useState<FirstMood>('auto');
   const [dev, setDev] = useState(false);
   const [busy, setBusy] = useState(false);
   const [scale, setScale] = useState(0.3);
@@ -80,6 +81,12 @@ export default function FirstClassPage() {
         <Toggle id="first-dither" on={dither} set={setDither}>Dither</Toggle>
         <Toggle id="first-sound" on={sound} set={setSound}>Sound</Toggle>
         <Toggle id="first-haptic" on={haptic} set={setHaptic}>Haptics</Toggle>
+        <select id="first-mood" value={mood} onChange={(e) => setMood(e.target.value as FirstMood)}
+          className="px-3 py-1.5 rounded-full text-xs bg-white/[0.05] border border-white/15 text-white/80 outline-none">
+          {([['auto', 'Mood: Auto (time + holidays)'], ['dawn', 'Mood: Dawn'], ['day', 'Mood: Day'], ['sunset', 'Mood: Sunset'], ['night', 'Mood: Night'], ['winter', 'Holiday: Winter'], ['newyear', 'Holiday: New Year'], ['lunar', 'Holiday: Lunar New Year']] as const).map(([v, l]) => (
+            <option key={v} value={v} className="bg-black">{l}</option>
+          ))}
+        </select>
         <div className="flex-1" />
         <Link id="first-history" href="/demo?simulate=true&device=handset" className="text-xs text-white/45 hover:text-white">Economy · Premium · Business →</Link>
         <button id="first-kit" onClick={downloadKit} disabled={busy} className="px-3 py-1.5 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 border border-white/15">{busy ? 'Packing…' : '⬇ First Class kit (Figma + Qt)'}</button>
@@ -89,7 +96,7 @@ export default function FirstClassPage() {
         <section className="flex-1 flex items-center justify-center py-6" style={{ minHeight: 'calc(100vh - 64px)' }}>
           <div style={{ width: BOARD.w * scale, height: BOARD.h * scale }}>
             <div style={{ width: BOARD.w, height: BOARD.h, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-              <HandsetFirst theme={theme} lib={lib} sim6={sim6} dither={dither} sound={sound} haptic={haptic} />
+              <HandsetFirst theme={theme} lib={lib} sim6={sim6} dither={dither} sound={sound} haptic={haptic} mood={mood} />
             </div>
           </div>
         </section>

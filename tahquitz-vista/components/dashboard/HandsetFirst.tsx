@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { Theme, Library, Item } from './HandsetCompact';
 import { playCue, type Cue } from './firstHaptics';
 import { MIcon, type IconName } from './firstIcons';
+import Globe, { POIS } from './firstGlobe';
 
 /* =========================================================
    MERIDIAN FIRST — "Orbit"
@@ -58,8 +59,38 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /* 6-bit panel helpers: banding-safe gradients (≤3 stops) + ordered dither overlay */
 const NOISE = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")`;
 
-export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }: {
-  theme: Theme; lib: Library; sim6: boolean; dither: boolean; sound: boolean; haptic: boolean;
+/* Moods: time of day, holidays; the content's own colour always blends in */
+export type FirstMood = 'auto' | 'dawn' | 'day' | 'sunset' | 'night' | 'winter' | 'newyear' | 'lunar';
+type Fx = 'none' | 'stars' | 'snow' | 'sparkle' | 'lantern';
+const MOODS: Record<Exclude<FirstMood, 'auto'>, { b: number; s: number; l: number; fx: Fx }> = {
+  dawn: { b: 335, s: 55, l: 22, fx: 'none' },
+  day: { b: 195, s: 45, l: 24, fx: 'none' },
+  sunset: { b: 20, s: 65, l: 22, fx: 'none' },
+  night: { b: 240, s: 50, l: 12, fx: 'stars' },
+  winter: { b: 205, s: 40, l: 20, fx: 'snow' },
+  newyear: { b: 45, s: 60, l: 16, fx: 'sparkle' },
+  lunar: { b: 5, s: 70, l: 18, fx: 'lantern' },
+};
+export const autoMood = (): Exclude<FirstMood, 'auto'> => {
+  const d = new Date(), m = d.getMonth(), day = d.getDate(), h = d.getHours();
+  if ((m === 11 && day === 31) || (m === 0 && day === 1)) return 'newyear';
+  if (m === 11 && day >= 10 && day <= 26) return 'winter';
+  return h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'sunset' : 'night';
+};
+
+const LS_TOUR = 'meridian.first.tour.v1';
+const TOUR: { t: string; b: string; c?: { x: number; y: number; r: number }; rect?: { x: number; y: number; w: number; h: number; r: number }; demo?: 'turn' | 'edge' }[] = [
+  { t: 'The glass dial', b: 'Tap any glass key to jump to Home, Watch, Listen, Seat, Light or Map.', c: { x: DIAL.cx, y: DIAL.cy, r: 560 } },
+  { t: 'Turn the ring', b: 'Slide your thumb around the glass. Each click is a haptic tick: volume, seat, light, or exploring the map.', c: { x: DIAL.cx, y: DIAL.cy, r: 560 }, demo: 'turn' },
+  { t: 'The centre', b: 'Tap to play, pause or select. Press and hold to Swap what\u2019s on your seat screen with the handset.', c: { x: DIAL.cx, y: DIAL.cy, r: 200 } },
+  { t: 'Peek', b: 'Rest your thumb on the outer edge of the glass. Live previews fan out: slide to one, lift to open it.', c: { x: DIAL.cx, y: DIAL.cy, r: 560 }, demo: 'edge' },
+  { t: 'The screen above', b: 'Swipe for next, double-tap the picture to skip 15 seconds, press and hold for options.', rect: { ...STAGE } },
+  { t: 'Sleep mode', b: 'Press and hold the Seat key: seat goes flat, lights off, crew get do-not-disturb. Tap the centre to wake.', c: { x: DIAL.cx, y: DIAL.cy + DIAL.ring, r: 150 } },
+  { t: 'Always here', b: 'Back, Home and Call crew live at the top. Tap the seat screen name to Swap. Tap \u24d8 in the corner to see this again.', rect: { x: 40, y: 60, w: 1206, h: 160, r: 80 } },
+];
+
+export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, mood = 'auto' }: {
+  theme: Theme; lib: Library; sim6: boolean; dither: boolean; sound: boolean; haptic: boolean; mood?: FirstMood;
 }) {
   const [mode, setMode] = useState<Mode>('home');
   const [history, setHistory] = useState<Mode[]>([]);
@@ -72,7 +103,13 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
   const [light, setLight] = useState(0);
   const [seat, setSeat] = useState<Seat>(SEAT_PRESETS.Upright);
   const [part, setPart] = useState<keyof Seat>('back');
-  const [zoom, setZoom] = useState(1);
+  const [monitor, setMonitor] = useState<'movie' | 'map'>('movie');
+  const [poi, setPoi] = useState(-1);
+  const [peek, setPeek] = useState<number | null>(null);
+  const peekRef = useRef(-1);
+  const [sleep, setSleep] = useState(false);
+  const [tour, setTour] = useState(-1);
+  const holeT = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean }>({ t: null, fired: false });
   const [watchCat, setWatchCat] = useState<'Movies' | 'TV' | 'Games'>('Movies');
   const [carousel, setCarousel] = useState(0);
   const [sheet, setSheet] = useState(false);
@@ -101,6 +138,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
   const flash = (t: string) => setToast({ t, n: Date.now() });
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(null), 1800); return () => clearTimeout(id); }, [toast]);
   useEffect(() => { if (!volShow) return; const id = setTimeout(() => setVolShow(0), 1400); return () => clearTimeout(id); }, [volShow]);
+  useEffect(() => { try { if (!localStorage.getItem(LS_TOUR)) { const id = setTimeout(() => setTour(0), 900); return () => clearTimeout(id); } } catch { /* private mode */ } }, []);
 
   /** returns true if this interaction only woke the screen */
   const wake = () => { bumpIdle(); if (ambient) { setAmbient(false); cue('wake'); return true; } return false; };
@@ -125,7 +163,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
     } else if (mode === 'light') {
       setLight((l) => { const v = clamp(l + d * 5, 0, 100); cue(v === l ? 'boundary' : 'detent'); return v; });
     } else if (mode === 'map') {
-      setZoom((z) => { const v = clamp(+(z + d * 0.25).toFixed(2), 1, 3); cue(v === z ? 'boundary' : 'detent'); return v; });
+      setPoi((p) => { const v = clamp(p + d, -1, POIS.length - 1); cue(v === p ? 'boundary' : 'detent'); return v; });
     } else if ((mode === 'watch' || mode === 'listen') && carouselList.length) {
       setCarousel((c) => { const v = clamp(c + d, 0, carouselList.length - 1); cue(v === c ? 'boundary' : 'detent'); return v; });
     } else {
@@ -137,29 +175,46 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
     const r = board.current!.getBoundingClientRect(); const k = r.width / BOARD.w;
     return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
   };
-  /* Donut gestures: a short touch = press that glass segment; sliding around the ring = rotary (15° detents) */
-  const ringDrag = useRef<{ a: number; acc: number; travel: number; start: number } | null>(null);
+  /* Donut gestures:
+     - short tap = press that glass segment
+     - slide around the ring = rotary (15° detents)
+     - rest on the OUTER EDGE (380 ms) = Peek Ring; slide to choose, lift to open
+     - hold a segment (650 ms) = long press (Seat → Sleep mode) */
+  const ringDrag = useRef<{ a: number; acc: number; travel: number; start: number; edge: boolean; held: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null);
   const angleAt = (p: { x: number; y: number }) => Math.atan2(p.y - DIAL.cy, p.x - DIAL.cx) * (180 / Math.PI);
+  const keyAt = (a: number) => ((Math.round((a + 90) / 60) % 6) + 6) % 6;
   const onDonutDown = (e: React.PointerEvent) => {
     const p = toLocal(e); const r = Math.hypot(p.x - DIAL.cx, p.y - DIAL.cy);
     if (r < DIAL.rIn || r > DIAL.lip) return; // hole and outside are not glass
-    if (wake()) return;
+    if (sleep || wake()) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    const a = angleAt(p); ringDrag.current = { a, acc: 0, travel: 0, start: a };
+    const a = angleAt(p); const edge = r >= DIAL.rOut - 40;
+    const st = { a, acc: 0, travel: 0, start: a, edge, held: false, timer: null as ReturnType<typeof setTimeout> | null };
+    st.timer = setTimeout(() => {
+      const s = ringDrag.current; if (!s || s.travel > 8) return;
+      s.held = true; s.timer = null;
+      if (s.edge) { cue('hardpress'); peekRef.current = keyAt(s.a); setPeek(peekRef.current); }
+      else if (KEYS[keyAt(s.start)].mode === 'seat') enterSleep();
+    }, edge ? 380 : 650);
+    ringDrag.current = st;
   };
   const onDonutMove = (e: React.PointerEvent) => {
     const r = ringDrag.current; if (!r) return;
     const a = angleAt(toLocal(e)); let d = a - r.a; if (d > 180) d -= 360; if (d < -180) d += 360;
-    r.a = a; r.acc += d; r.travel += Math.abs(d);
-    if (r.travel > 8) setDragAngle(a);
+    r.a = a;
+    if (r.held) { if (r.edge) { const k = keyAt(a); if (k !== peekRef.current) { peekRef.current = k; setPeek(k); cue('tick'); } } return; }
+    r.acc += d; r.travel += Math.abs(d);
+    if (r.travel > 8) { if (r.timer) { clearTimeout(r.timer); r.timer = null; } setDragAngle(a); }
     while (r.acc >= 15) { r.acc -= 15; rotate(1); }
     while (r.acc <= -15) { r.acc += 15; rotate(-1); }
   };
   const onDonutUp = () => {
     const r = ringDrag.current; ringDrag.current = null; setDragAngle(null);
-    if (!r || r.travel > 8) return;
-    const idx = ((Math.round((r.start + 90) / 60) % 6) + 6) % 6;
-    pressKey(idx);
+    if (!r) return;
+    if (r.timer) clearTimeout(r.timer);
+    if (r.held) { if (r.edge) { const k = peekRef.current; setPeek(null); peekRef.current = -1; if (k >= 0) { cue('select'); go(KEYS[k].mode, k); } } return; }
+    if (r.travel > 8) return;
+    pressKey(keyAt(r.start));
   };
 
   const pressKey = (i: number) => {
@@ -175,6 +230,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
     go(m, i);
   };
   const pressHole = () => {
+    if (sleep) { exitSleep(); return; }
     if (wake()) return;
     cue('select');
     if (mode === 'watch' || mode === 'listen') {
@@ -183,10 +239,18 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
       setPlaying(it); setPos(0); setIsPlaying(true); flash('Playing on your screen'); go('home');
     } else if (mode === 'light') setLight((l) => (l ? 0 : 70));
     else if (mode === 'seat') { const order: (keyof Seat)[] = ['head', 'back', 'legs', 'feet']; setPart((p) => order[(order.indexOf(p) + 1) % 4]); }
-    else if (mode === 'map') setZoom(1);
+    else if (mode === 'map') { setPoi(-1); flash('Following your flight'); }
     else setIsPlaying((x) => !x);
   };
   const toggleCall = () => { if (wake()) return; cue('call'); setCall((c) => !c); };
+  const swap = () => {
+    cue('bridge'); setComet({ from: 0, to: 360, n: Date.now() });
+    flash(monitor === 'movie' ? 'Swapped · flight map on your seat screen' : `Swapped · ${playing.title} on your seat screen`);
+    setMonitor((m) => (m === 'movie' ? 'map' : 'movie'));
+  };
+  const enterSleep = () => { cue('hardpress'); setSleep(true); setSeat(SEAT_PRESETS['Lay flat']); setLight(0); setIsPlaying(false); setSheet(false); setCall(false); };
+  const exitSleep = () => { cue('wake'); setSleep(false); setSeat(SEAT_PRESETS.Relax); bumpIdle(); flash('Good morning'); };
+  const endTour = () => { setTour(-1); try { localStorage.setItem(LS_TOUR, '1'); } catch { /* private mode */ } };
 
   /* ---------- stage gestures: swipe · double-tap seek · hard press ---------- */
   const g = useRef<{ x: number; y: number; t: number; hp: ReturnType<typeof setTimeout> | null; fired: boolean } | null>(null);
@@ -218,7 +282,10 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
   const pct = playing.duration > 1 ? pos / playing.duration : 0;
   const upNext = useMemo(() => [...lib.Movies, ...lib.TV, ...lib.Music].filter((x) => x.title !== playing.title).slice(0, 3), [lib, playing]);
   const clock = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const ringPct = mode === 'seat' ? seat[part] / 100 : mode === 'light' ? light / 100 : mode === 'map' ? (zoom - 1) / 2 : volume / 20;
+  const ringPct = mode === 'seat' ? seat[part] / 100 : mode === 'light' ? light / 100 : mode === 'map' ? (poi + 1) / POIS.length : volume / 20;
+  const eta = fmt(Math.round((1 - flight) * 10.5 * 3600));
+  const nextPoi = POIS.find((p) => p.t > flight);
+  const M = MOODS[mood === 'auto' ? autoMood() : mood];
   const activeKey = KEYS.findIndex((k) => k.mode === mode);
 
   /* ---------- seat silhouette geometry ---------- */
@@ -260,16 +327,20 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
         </feComponentTransfer></filter>
       </svg>
 
-      {/* ambient backdrop: ≤3-stop gradients (banding-safe on 6-bit) */}
-      <motion.div className="absolute inset-0" animate={{ opacity: ambient ? 0.35 : 1 }} transition={{ duration: 1.2 }}
-        style={{ background: `radial-gradient(1100px 900px at 20% 8%, hsl(${hue} 55% 20%), transparent 70%), radial-gradient(1000px 1000px at 90% 75%, hsl(${hue + 50} 55% 16%), transparent 70%)`, transition: 'background 1.5s' }} />
+      {/* ambient backdrop: content colour + mood colour, ≤3-stop gradients (banding-safe on 6-bit) */}
+      <motion.div className="absolute inset-0" animate={{ opacity: ambient || sleep ? 0.35 : 1 }} transition={{ duration: 1.2 }}
+        style={{ background: `radial-gradient(1100px 900px at 20% 8%, hsl(${hue} ${M.s}% ${M.l}%), transparent 70%), radial-gradient(1000px 1000px at 90% 75%, hsl(${M.b} ${M.s}% ${Math.max(8, M.l - 4)}%), transparent 70%)`, transition: 'background 1.5s' }} />
+      <MoodFx fx={M.fx} />
 
       {/* ---------- SOFT STRIP ---------- */}
       <motion.div className="absolute flex items-center justify-between" style={{ left: 60, right: 60, top: 70, height: 130 }} animate={{ opacity: ambient ? 0.25 : 1 }}>
         <SoftBtn id="first-back" onPress={back} label="Back" disabled={!history.length && !sheet}><MIcon name="back" size={56} /></SoftBtn>
         <div className="text-center leading-tight">
           <p className="text-[46px] font-semibold tabular-nums">{clock}</p>
-          <p className="text-[26px] text-white/50 tracking-[.2em] uppercase">Seat 2A · LAX → LHR</p>
+          <button id="first-monitor" onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (!wake()) swap(); }}
+            className="mt-1 px-5 py-1 rounded-full text-[22px] tracking-[.12em] uppercase border border-white/15 bg-white/5 max-w-[520px] truncate">
+            <span className="text-white/45">Seat screen · </span><span>{monitor === 'movie' ? playing.title : 'Flight map'}</span><span className="ml-2" style={{ color: accent }}>⇄</span>
+          </button>
         </div>
         <div className="flex gap-5">
           <SoftBtn id="first-home" onPress={() => { if (wake()) return; cue('tick'); go('home'); }} label="Home"><MIcon name="home" size={52} /></SoftBtn>
@@ -285,21 +356,35 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
         <AnimatePresence mode="wait">
           <motion.div key={ambient ? 'ambient' : mode} className="absolute inset-0" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}>
             {ambient ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center opacity-60">
-                <MapArt flight={flight} zoom={1.2} accent={accent} dim />
+              <div className="absolute inset-0 flex flex-col items-center justify-center opacity-70">
+                <Globe width={STAGE.w} height={STAGE.h} flight={flight} hue={hue} spin dim labels={false} />
                 <p className="absolute bottom-16 text-[40px] text-white/60 tracking-widest">{clock} · tap to wake</p>
               </div>
             ) : mode === 'home' ? (
               <div className="absolute inset-0">
                 <div className="relative h-[480px]">
-                  {playing.art ? <img src={playing.art} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ maskImage: 'linear-gradient(black 55%, transparent)' }} />
-                    : <div className="absolute inset-0" style={{ background: `linear-gradient(160deg, hsl(${playing.hue} 50% 30%), transparent)` }} />}
+                  {/* second screen: show what the seat screen ISN'T showing */}
+                  <AnimatePresence mode="wait">
+                    <motion.div key={monitor} className="absolute inset-0" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.04 }} transition={{ duration: 0.4 }}>
+                      {monitor === 'movie' ? (
+                        <>
+                          <div className="absolute right-0 top-0"><Globe width={680} height={480} flight={flight} hue={hue} labels={false} /></div>
+                          <div className="absolute left-14 top-28">
+                            <p className="text-[22px] uppercase tracking-[.2em] text-white/45">Time to London</p>
+                            <p className="text-[72px] font-semibold tabular-nums leading-tight">{eta}</p>
+                            {nextPoi && <p className="text-[28px] text-white/60 mt-3 max-w-[460px]">Next: <b className="text-white">{nextPoi.name}</b> · {nextPoi.side.toLowerCase()} window</p>}
+                          </div>
+                        </>
+                      ) : playing.art ? <img src={playing.art} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ maskImage: 'linear-gradient(black 55%, transparent)' }} />
+                        : <div className="absolute inset-0" style={{ background: `linear-gradient(160deg, hsl(${playing.hue} 50% 30%), transparent)` }} />}
+                    </motion.div>
+                  </AnimatePresence>
                   <AnimatePresence>{seek && (
                     <motion.div key={seek.n} className="absolute top-0 bottom-0 flex items-center justify-center" style={{ [seek.d < 0 ? 'left' : 'right']: 0, width: '45%', background: `radial-gradient(circle at ${seek.d < 0 ? '0%' : '100%'} 50%, rgba(255,255,255,.22), transparent 70%)` } as React.CSSProperties}
                       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
                       <span className="flex items-center gap-4 text-[56px] font-semibold">{seek.d < 0 ? <><MIcon name="rewind" size={72} />15</> : <>15<MIcon name="forward" size={72} /></>}</span>
                     </motion.div>)}</AnimatePresence>
-                  <p className="absolute left-14 top-10 text-[28px] tracking-[.25em] uppercase" style={{ color: accent }}>Now playing · {playing.kind}</p>
+                  <p className="absolute left-14 top-10 text-[28px] tracking-[.25em] uppercase" style={{ color: accent }}>{monitor === 'movie' ? 'On your seat screen' : 'Playing here'} · {playing.kind}</p>
                 </div>
                 <div className="absolute left-14 right-14" style={{ top: 380 }}>
                   <p className="text-[72px] font-semibold leading-none truncate">{playing.title}</p>
@@ -374,6 +459,8 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
                     <button key={k} onPointerDown={(e) => e.stopPropagation()} onClick={() => { cue('select'); setSeat(SEAT_PRESETS[k]); flash(k); }}
                       className="flex-1 py-6 rounded-[28px] text-[28px] bg-white/6 border border-white/10">{k}</button>
                   ))}
+                  <button id="first-sleep" onPointerDown={(e) => e.stopPropagation()} onClick={enterSleep}
+                    className="flex-1 py-6 rounded-[28px] text-[28px] border" style={{ borderColor: accent, color: accent }}>Sleep</button>
                 </div>
               </div>
             ) : mode === 'light' ? (
@@ -396,15 +483,31 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
               </div>
             ) : (
               <div className="absolute inset-0">
-                <MapArt flight={flight} zoom={zoom} accent={accent} />
-                <div className="absolute left-10 right-10 bottom-10 grid grid-cols-3 gap-4">
-                  {[['Time to London', fmt(Math.round((1 - flight) * 10.5 * 3600))], ['Altitude', '38,000 ft'], ['Ground speed', '572 mph'], ['Local time LHR', new Date(Date.now() + 8 * 3600e3).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })], ['Outside', '−56 °C'], ['Distance left', `${Math.round((1 - flight) * 5456).toLocaleString()} mi`]].map(([k, v]) => (
-                    <div key={k} className="rounded-[28px] bg-black/45 backdrop-blur border border-white/10 px-6 py-5">
-                      <p className="text-[22px] uppercase tracking-widest text-white/45">{k}</p>
-                      <p className="text-[40px] font-semibold tabular-nums">{v}</p>
-                    </div>
-                  ))}
-                </div>
+                <div className="absolute inset-x-0 top-0"><Globe width={STAGE.w} height={780} flight={flight} hue={hue} target={poi >= 0 ? POIS[poi].ll : null} sel={poi} /></div>
+                <p className="absolute left-12 top-10 text-[20px] uppercase tracking-[.2em] text-white/35">Map preview · Lufthansa Niceview in product</p>
+                <AnimatePresence mode="wait">
+                  {poi >= 0 ? (() => {
+                    const P = POIS[poi]; const mins = Math.round((P.t - flight) * 10.5 * 60);
+                    const when = mins > 0 ? `Look ${P.side.toLowerCase()} in ~${mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins} min`}` : 'Already passed';
+                    return (
+                      <motion.div key={poi} className="absolute left-10 right-10 bottom-10 rounded-[36px] bg-black/55 backdrop-blur border border-white/10 px-10 py-8"
+                        initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} transition={{ duration: 0.3 }}>
+                        <div className="flex justify-between text-[24px] uppercase tracking-[.18em]"><span style={{ color: accent }}>Point of interest · {poi + 1}/{POIS.length}</span><span className="text-white/55">{when}</span></div>
+                        <p className="text-[60px] font-semibold mt-2">{P.name}</p>
+                        <p className="text-[32px] text-white/65">{P.blurb}</p>
+                      </motion.div>
+                    );
+                  })() : (
+                    <motion.div key="tiles" className="absolute left-10 right-10 bottom-10 grid grid-cols-3 gap-4" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} transition={{ duration: 0.3 }}>
+                      {[['Time to London', eta], ['Altitude', '38,000 ft'], ['Ground speed', '572 mph'], ['Local time LHR', new Date(Date.now() + 8 * 3600e3).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })], ['Outside', '−56 °C'], ['Next', nextPoi ? nextPoi.name : 'London']].map(([k, v]) => (
+                        <div key={k} className="rounded-[28px] bg-black/45 backdrop-blur border border-white/10 px-6 py-5">
+                          <p className="text-[22px] uppercase tracking-widest text-white/45">{k}</p>
+                          <p className="text-[38px] font-semibold tabular-nums truncate">{v}</p>
+                        </div>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             )}
           </motion.div>
@@ -453,7 +556,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
       </svg>
 
       {/* ---------- DIAL: one glass donut, 6 key segments ---------- */}
-      <div className="absolute" style={{ left: DIAL.cx - DIAL.lip, top: DIAL.cy - DIAL.lip, width: DIAL.lip * 2, height: DIAL.lip * 2 }}>
+      <div className="absolute" style={{ left: DIAL.cx - DIAL.lip, top: DIAL.cy - DIAL.lip, width: DIAL.lip * 2, height: DIAL.lip * 2, opacity: sleep ? 0.4 : 1, transition: 'opacity 1.2s' }}>
         <svg id="first-donut" className="absolute inset-0 touch-none" viewBox={`0 0 ${DIAL.lip * 2} ${DIAL.lip * 2}`}
           onPointerDown={onDonutDown} onPointerMove={onDonutMove} onPointerUp={onDonutUp} onPointerCancel={() => { ringDrag.current = null; setDragAngle(null); }}
           onWheel={(e) => { if (!wake()) rotate(e.deltaY < 0 ? 1 : -1); }}>
@@ -534,17 +637,21 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
           );
         })}
 
-        {/* centre hole: touch display seen through the donut */}
-        <motion.button id="first-hole" aria-label="Select / play" onClick={pressHole} whileTap={{ scale: 0.96 }}
+        {/* centre hole: tap = play/select · hold = Swap seat screen ⇄ handset */}
+        <motion.button id="first-hole" aria-label="Select / play · hold to swap" whileTap={{ scale: 0.96 }}
+          onPointerDown={() => { holeT.current.fired = false; if (holeT.current.t) clearTimeout(holeT.current.t); holeT.current.t = setTimeout(() => { holeT.current.fired = true; holeT.current.t = null; if (!sleep && !wake()) swap(); }, 600); }}
+          onPointerUp={() => { if (holeT.current.t) { clearTimeout(holeT.current.t); holeT.current.t = null; } if (!holeT.current.fired) pressHole(); holeT.current.fired = true; }}
+          onPointerLeave={() => { if (holeT.current.t) { clearTimeout(holeT.current.t); holeT.current.t = null; } holeT.current.fired = true; }}
           className="absolute rounded-full flex flex-col items-center justify-center overflow-hidden"
           style={{ left: DIAL.lip - DIAL.rIn + 18, top: DIAL.lip - DIAL.rIn + 18, width: (DIAL.rIn - 18) * 2, height: (DIAL.rIn - 18) * 2,
             background: `radial-gradient(circle at 50% 70%, hsl(${hue} 55% 22%), #050507 75%)`, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1), inset 0 10px 30px rgba(0,0,0,.8)', opacity: ambient ? 0.5 : 1 }}>
           <AnimatePresence mode="wait">
-            <motion.span key={volShow ? 'vol' : mode + isPlaying + light + part + zoom} className="relative flex flex-col items-center" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ duration: 0.2 }}>
-              {volShow ? (<><span className="text-[96px] font-semibold tabular-nums leading-none">{volume}</span><span className="text-[22px] uppercase tracking-widest text-white/60 mt-2">Volume</span></>)
+            <motion.span key={volShow ? 'vol' : mode + isPlaying + light + part + poi + sleep} className="relative flex flex-col items-center" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ duration: 0.2 }}>
+              {sleep ? (<><span className="text-[56px] font-semibold">Wake</span><span className="text-[20px] uppercase tracking-widest text-white/55">tap</span></>)
+              : volShow ? (<><span className="text-[96px] font-semibold tabular-nums leading-none">{volume}</span><span className="text-[22px] uppercase tracking-widest text-white/60 mt-2">Volume</span></>)
                 : mode === 'seat' ? (<><span className="text-[52px] font-semibold capitalize">{part}</span><span className="text-[20px] uppercase tracking-widest text-white/55">tap to switch</span></>)
                   : mode === 'light' ? (<><span className="text-[76px] font-semibold tabular-nums">{light}%</span><span className="text-[20px] uppercase tracking-widest text-white/55">{light ? 'tap off' : 'tap on'}</span></>)
-                    : mode === 'map' ? (<><span className="text-[68px] font-semibold">{zoom.toFixed(1)}×</span><span className="text-[20px] uppercase tracking-widest text-white/55">reset</span></>)
+                    : mode === 'map' ? (<><MIcon name="plane" size={80} /><span className="text-[20px] uppercase tracking-widest text-white/55 mt-2">{poi >= 0 ? 'tap to follow' : 'turn to explore'}</span></>)
                       : mode === 'watch' || mode === 'listen' ? (<><MIcon name="play" size={96} /><span className="text-[20px] uppercase tracking-widest text-white/55 mt-2">Play</span></>)
                         : <MIcon name={isPlaying ? 'pause' : 'play'} size={104} />}
             </motion.span>
@@ -558,6 +665,102 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic }
           : <svg viewBox="0 0 32 24" width="64" height="48"><path d="M1 21 L11 5 L16 13 L19.5 8 L31 21 Z" fill={accent} /></svg>}
         <span className="text-[24px] tracking-[.3em] uppercase text-white/70">{theme.airline}</span>
       </div>
+
+      {/* info: replay the walkthrough */}
+      <button id="first-info" aria-label="How to use" onClick={() => { cue('tick'); setTour(0); }}
+        className="absolute right-[70px] bottom-[50px] w-[76px] h-[76px] rounded-full flex items-center justify-center text-[38px] italic text-white/55 hover:text-white transition"
+        style={{ boxShadow: 'inset 0 0 0 2px rgba(255,255,255,.2)', fontFamily: 'Georgia, serif' }}>i</button>
+
+      {/* ---------- PEEK RING: live previews fan out above the dial ---------- */}
+      <AnimatePresence>{peek !== null && (
+        <motion.div className="absolute inset-0 pointer-events-none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+          <div className="absolute inset-x-0 top-0" style={{ height: 1900, background: 'linear-gradient(transparent, rgba(0,0,0,.75) 45%)' }} />
+          {KEYS.map((k, i) => {
+            let a = segAngle(i) + 90; if (a > 180) a -= 360;
+            const th = a * 0.45 * (Math.PI / 180);
+            const x = DIAL.cx + 500 * Math.sin(th) - 100, y = DIAL.cy - 640 * Math.cos(th) - 300;
+            const on = peek === i;
+            const info = k.mode === 'home' ? { art: playing.art, hueX: playing.hue, sub: playing.title }
+              : k.mode === 'watch' ? { art: watchList[0]?.art, hueX: 220, sub: `${lib.Movies.length} movies · ${lib.TV.length} TV` }
+                : k.mode === 'listen' ? { art: lib.Music[0]?.art, hueX: 30, sub: lib.Music[0]?.title ?? 'Music' }
+                  : k.mode === 'seat' ? { big: `${Math.round(seat.back)}%`, hueX: hue, sub: 'Recline' }
+                    : k.mode === 'light' ? { big: light ? `${light}%` : 'Off', hueX: 45, sub: 'Reading light' }
+                      : { big: eta, hueX: 200, sub: 'to London' };
+            return (
+              <motion.div key={k.mode} className="absolute rounded-[32px] overflow-hidden"
+                style={{ left: x, top: y, width: 200, height: 240, background: 'rgba(14,18,28,.94)', boxShadow: on ? `0 0 0 3px ${accent}, 0 0 50px ${accent}` : 'inset 0 0 0 1px rgba(255,255,255,.15)' }}
+                initial={{ opacity: 0, scale: 0.6, y: 80 }} animate={{ opacity: 1, scale: on ? 1.18 : 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 22, delay: i * 0.03 }}>
+                <div className="h-[130px] relative flex items-center justify-center" style={{ background: 'art' in info && info.art ? `url(${info.art}) center/cover` : `linear-gradient(160deg, hsl(${info.hueX} 45% 28%), hsl(${info.hueX} 40% 10%))` }}>
+                  {'big' in info && <span className="text-[40px] font-semibold tabular-nums">{info.big}</span>}
+                  {!('art' in info && info.art) && !('big' in info) && <MIcon name={k.icon} size={64} />}
+                </div>
+                <div className="px-4 pt-3">
+                  <p className="text-[26px] font-semibold flex items-center gap-2"><MIcon name={k.icon} size={26} />{k.label}</p>
+                  <p className="text-[18px] text-white/55 truncate">{info.sub}</p>
+                </div>
+              </motion.div>
+            );
+          })}
+          <p className="absolute inset-x-0 text-center text-[26px] uppercase tracking-[.2em] text-white/60" style={{ top: 960 }}>Slide to choose · lift to open</p>
+        </motion.div>)}</AnimatePresence>
+
+      {/* ---------- SLEEP MODE ---------- */}
+      <AnimatePresence>{sleep && (
+        <motion.div className="absolute inset-x-0 top-0" style={{ height: 1400 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.2 }}
+          onPointerDown={(e) => { e.stopPropagation(); flash('Tap the centre of the dial to wake'); }}>
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(rgba(0,0,0,.92) 80%, transparent)' }} />
+          <motion.div className="absolute rounded-full" style={{ left: DIAL.cx - 450, top: 240, width: 900, height: 900, background: `radial-gradient(circle, hsl(${M.b} 50% 30% / .55), transparent 70%)` }}
+            animate={{ scale: [0.9, 1.06, 0.9], opacity: [0.45, 0.9, 0.45] }} transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }} />
+          <div className="absolute inset-x-0 text-center" style={{ top: 470 }}>
+            <p className="text-[26px] uppercase tracking-[.3em] text-white/45">Sleep mode</p>
+            <p className="text-[170px] font-light tabular-nums leading-none mt-4 text-white/85">{clock}</p>
+            <div className="flex justify-center gap-4 mt-10 flex-wrap px-20">
+              {['Lay flat', 'Lights off', 'Do not disturb sent to crew', 'Wake 40 min before landing'].map((t) => (
+                <span key={t} className="px-6 py-3 rounded-full text-[24px] text-white/65 border border-white/15">{t}</span>
+              ))}
+            </div>
+            <p className="text-[24px] text-white/35 mt-10">Tap the centre of the dial to wake</p>
+          </div>
+        </motion.div>)}</AnimatePresence>
+
+      {/* ---------- FIRST-RUN WALKTHROUGH ---------- */}
+      {tour >= 0 && (() => {
+        const s = TOUR[tour]; const c = s.c, rr = s.rect; const low = c ? c.y > 1300 : (rr?.y ?? 0) > 1300;
+        const spring = { type: 'spring' as const, stiffness: 120, damping: 20 };
+        return (
+          <div className="absolute inset-0" onPointerDown={(e) => e.stopPropagation()}>
+            <svg className="absolute inset-0" width={BOARD.w} height={BOARD.h}>
+              <defs><mask id="tourM"><rect width={BOARD.w} height={BOARD.h} fill="#fff" />
+                {c ? <motion.circle initial={false} animate={{ cx: c.x, cy: c.y, r: c.r }} transition={spring} fill="#000" />
+                  : rr && <motion.rect initial={false} animate={{ x: rr.x, y: rr.y, width: rr.w, height: rr.h }} transition={spring} rx={rr.r} fill="#000" />}
+              </mask></defs>
+              <rect width={BOARD.w} height={BOARD.h} fill="rgba(0,0,0,.8)" mask="url(#tourM)" />
+              {c ? <motion.circle initial={false} animate={{ cx: c.x, cy: c.y, r: c.r }} transition={spring} fill="none" stroke={accent} strokeWidth="4" />
+                : rr && <motion.rect initial={false} animate={{ x: rr.x, y: rr.y, width: rr.w, height: rr.h }} transition={spring} rx={rr.r} fill="none" stroke={accent} strokeWidth="4" />}
+              {s.demo === 'turn' && (
+                <motion.g animate={{ rotate: [0, 120, 0] }} transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }} style={{ originX: '50%', originY: '50%' }}>
+                  <rect x={DIAL.cx - DIAL.lip} y={DIAL.cy - DIAL.lip} width={DIAL.lip * 2} height={DIAL.lip * 2} fill="none" />
+                  <circle cx={DIAL.cx} cy={DIAL.cy - DIAL.ring} r="46" fill={accent} opacity=".8" />
+                </motion.g>
+              )}
+              {s.demo === 'edge' && <motion.circle cx={DIAL.cx} cy={DIAL.cy} r={DIAL.rOut + 8} fill="none" stroke={accent} strokeWidth="18" animate={{ opacity: [0.15, 0.9, 0.15] }} transition={{ duration: 1.6, repeat: Infinity }} />}
+            </svg>
+            <motion.div key={tour} className="absolute rounded-[48px] border border-white/15 px-14 py-12" style={{ left: 93, width: 1100, top: low ? 300 : 1480, background: 'rgba(11,14,22,.96)' }}
+              initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+              <p className="text-[24px] uppercase tracking-[.25em]" style={{ color: accent }}>How to use · {tour + 1} of {TOUR.length}</p>
+              <p className="text-[60px] font-semibold mt-2">{s.t}</p>
+              <p className="text-[36px] text-white/70 mt-4 leading-snug">{s.b}</p>
+              <div className="flex items-center mt-10 gap-3">
+                {TOUR.map((_, i) => <span key={i} className="h-3 rounded-full transition-all" style={{ width: i === tour ? 44 : 12, background: i === tour ? accent : 'rgba(255,255,255,.25)' }} />)}
+                <span className="flex-1" />
+                <button id="first-tour-skip" onClick={endTour} className="px-8 py-4 text-[30px] text-white/55">Skip</button>
+                <button id="first-tour-next" onClick={() => { cue('tick'); if (tour === TOUR.length - 1) endTour(); else setTour(tour + 1); }}
+                  className="px-10 py-4 rounded-full text-[30px] font-semibold text-black" style={{ background: accent }}>{tour === TOUR.length - 1 ? 'Got it' : 'Next'}</button>
+              </div>
+            </motion.div>
+          </div>
+        );
+      })()}
 
       {/* 6-bit dither: breaks gradient banding on low-depth panels */}
       {dither && <div className="absolute inset-0 pointer-events-none" style={{ backgroundImage: NOISE, opacity: 0.06, mixBlendMode: 'overlay' }} />}
@@ -575,28 +778,22 @@ function SoftBtn({ children, onPress, label, id, active, accent, disabled, size 
   );
 }
 
-function MapArt({ flight, zoom, accent, dim }: { flight: number; zoom: number; accent: string; dim?: boolean }) {
-  const A = { x: 230, y: 520 }, B = { x: 960, y: 380 }, C = { x: 600, y: 80 };
-  const at = (t: number) => ({ x: (1 - t) ** 2 * A.x + 2 * (1 - t) * t * C.x + t * t * B.x, y: (1 - t) ** 2 * A.y + 2 * (1 - t) * t * C.y + t * t * B.y });
-  const p = at(flight), p2 = at(Math.min(1, flight + 0.01));
-  const ang = Math.atan2(p2.y - p.y, p2.x - p.x) * (180 / Math.PI);
+/* Mood particles: stars (night), snow (winter), sparkles (new year), lanterns (lunar new year) */
+function MoodFx({ fx }: { fx: Fx }) {
+  const items = useMemo(() => Array.from({ length: 26 }, (_, i) => ({ x: (i * 397) % 1286, y: (i * 613) % 1300, d: 6 + (i % 7) * 1.7, s: 4 + (i % 5) * 2, delay: (i % 9) * 0.8 })), []);
+  if (fx === 'none') return null;
   return (
-    <motion.svg viewBox="0 0 1186 800" className="absolute inset-x-0 top-0 w-full" style={{ height: 800 }} animate={{ scale: zoom }} transition={{ type: 'spring', stiffness: 80, damping: 18 }}>
-      {Array.from({ length: 9 }).map((_, i) => <path key={'la' + i} d={`M 0 ${80 + i * 80} Q 593 ${40 + i * 80} 1186 ${80 + i * 80}`} stroke="rgba(255,255,255,.06)" fill="none" strokeWidth="2" />)}
-      {Array.from({ length: 13 }).map((_, i) => <path key={'lo' + i} d={`M ${i * 100} 0 Q ${i * 100 + (i - 6) * 12} 400 ${i * 100} 800`} stroke="rgba(255,255,255,.05)" fill="none" strokeWidth="2" />)}
-      {/* stylised land masses */}
-      <path d="M60 300 C 140 200 300 220 360 320 C 400 420 330 600 250 640 C 180 600 120 480 60 300Z" fill="rgba(255,255,255,.06)" />
-      <path d="M860 260 C 920 200 1060 220 1120 300 C 1140 380 1060 470 980 470 C 900 440 850 340 860 260Z" fill="rgba(255,255,255,.06)" />
-      <path d="M520 120 C 600 90 700 110 720 170 C 700 220 600 230 540 200Z" fill="rgba(255,255,255,.05)" />
-      <path d={`M ${A.x} ${A.y} Q ${C.x} ${C.y} ${B.x} ${B.y}`} stroke="rgba(255,255,255,.25)" strokeWidth="4" strokeDasharray="4 16" fill="none" strokeLinecap="round" />
-      <motion.path d={`M ${A.x} ${A.y} Q ${C.x} ${C.y} ${B.x} ${B.y}`} stroke={accent} strokeWidth="6" fill="none" strokeLinecap="round" animate={{ pathLength: flight }} transition={{ duration: 1 }} />
-      {[[A, 'LAX'], [B, 'LHR']].map(([pt, n]) => (
-        <g key={n as string}><circle cx={(pt as typeof A).x} cy={(pt as typeof A).y} r="12" fill="#fff" /><text x={(pt as typeof A).x} y={(pt as typeof A).y + 52} fill="rgba(255,255,255,.7)" fontSize="34" textAnchor="middle">{n as string}</text></g>
+    <div className="absolute inset-0 pointer-events-none overflow-hidden">
+      {items.map((p, i) => fx === 'snow' ? (
+        <motion.span key={i} className="absolute rounded-full bg-white" style={{ left: p.x, top: -20, width: p.s, height: p.s, opacity: 0.45 }}
+          animate={{ y: [0, 2620], x: [0, 40, -30, 0] }} transition={{ duration: p.d * 3, delay: p.delay, repeat: Infinity, ease: 'linear' }} />
+      ) : fx === 'lantern' ? (
+        <motion.span key={i} className="absolute" style={{ left: p.x, top: 2600, width: p.s * 5, height: p.s * 6, borderRadius: '40%', background: 'radial-gradient(circle, hsl(10 90% 60% / .5), transparent 70%)' }}
+          animate={{ y: [0, -2750] }} transition={{ duration: p.d * 4, delay: p.delay * 2, repeat: Infinity, ease: 'linear' }} />
+      ) : (
+        <motion.span key={i} className="absolute rounded-full" style={{ left: p.x, top: p.y, width: p.s, height: p.s, background: fx === 'sparkle' ? 'hsl(45 90% 70%)' : '#fff' }}
+          animate={{ opacity: [0, fx === 'sparkle' ? 0.9 : 0.55, 0], scale: fx === 'sparkle' ? [0.4, 1.4, 0.4] : 1 }} transition={{ duration: p.d / 2, delay: p.delay, repeat: Infinity }} />
       ))}
-      <g transform={`translate(${p.x} ${p.y}) rotate(${ang})`}>
-        {!dim && <circle r="46" fill={accent} opacity=".18" />}
-        <path d="M -26 0 L 26 0 M 4 0 L -10 -22 M 4 0 L -10 22 M -22 0 L -28 -10 M -22 0 L -28 10" stroke="#fff" strokeWidth="7" strokeLinecap="round" />
-      </g>
-    </motion.svg>
+    </div>
   );
 }
