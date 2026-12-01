@@ -1,11 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import type { Theme, Library, Item } from './HandsetCompact';
 import { playCue, type Cue } from './firstHaptics';
 import { MIcon, type IconName } from './firstIcons';
 import Globe, { POIS } from './firstGlobe';
+import { PlusLayer, CraneFooter, CraneMark, useSpa, PLUS0, type PlusState } from './firstPlus';
+import { tr, isRtl, MANTRAS, dayIndex, type Lang } from './firstI18n';
+import { parse } from './firstCommand';
 
 /* =========================================================
    MERIDIAN FIRST — "Orbit"
@@ -42,6 +45,12 @@ export const segPath = (i: number) => {
 const GAMES: Item[] = [
   { kind: 'Movies', title: 'Sky Chess', sub: 'Game · vs. seat 2K or AI', art: '', hue: 45, duration: 1, chapters: ['Play'] },
   { kind: 'Movies', title: 'Tetra Drift', sub: 'Game · puzzle', art: '', hue: 190, duration: 1, chapters: ['Play'] },
+];
+const KIDS: Item[] = [
+  { kind: 'Movies', title: 'Cloud Pups', sub: 'Kids · 1h 22m · G', art: '', hue: 200, duration: 4920, chapters: ['Start'] },
+  { kind: 'Movies', title: 'Captain Comet', sub: 'Kids · 1h 35m · G', art: '', hue: 30, duration: 5700, chapters: ['Start'] },
+  { kind: 'TV', title: 'Jungle Choir', sub: 'Kids · S2 · 11 min', art: '', hue: 120, duration: 660, chapters: ['Start'] },
+  { kind: 'TV', title: 'Are We There Yet?', sub: 'Kids · live plane tracker', art: '', hue: 280, duration: 1, chapters: ['Play'] },
 ];
 type Seat = { head: number; back: number; legs: number; feet: number };
 const SEAT_PRESETS: Record<string, Seat> = {
@@ -89,9 +98,21 @@ const TOUR: { t: string; b: string; c?: { x: number; y: number; r: number }; rec
   { t: 'Always here', b: 'Back, Home and Call crew live at the top. Tap the seat screen name to Swap. Tap \u24d8 in the corner to see this again.', rect: { x: 40, y: 60, w: 1206, h: 160, r: 80 } },
 ];
 
-export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, mood = 'auto' }: {
-  theme: Theme; lib: Library; sim6: boolean; dither: boolean; sound: boolean; haptic: boolean; mood?: FirstMood;
+const PLUS_TOUR: typeof TOUR = [
+  { t: 'Ask Meridian', b: 'Tap ✦ and type or say what you want: “reading light 25%”, “play James Bond”, “I’m cold”. Chain them with “and”. Every action has Undo.', c: { x: 255, y: 135, r: 70 } },
+  { t: 'For you + crew', b: 'The grid opens Wellness, Calm flight, Kids, Watch together, Do not disturb, Arrival kit, Language and Accessibility. Press and hold the bell for a menu of crew requests.', rect: { x: 300, y: 60, w: 946, h: 160, r: 80 } },
+];
+
+export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, mood = 'auto', plus = false, lang }: {
+  theme: Theme; lib: Library; sim6: boolean; dither: boolean; sound: boolean; haptic: boolean; mood?: FirstMood; plus?: boolean; lang?: Lang;
 }) {
+  const [ps, setPsRaw] = useState<PlusState>(PLUS0);
+  const setPs = useCallback((p: Partial<PlusState>) => setPsRaw((s) => ({ ...s, ...p })), []);
+  useEffect(() => { if (lang) setPs({ lang }); }, [lang, setPs]);
+  const L = plus ? ps.lang : 'en'; const t = useMemo(() => tr(L), [L]); const rtl = plus && isRtl(L);
+  const [crane, setCrane] = useState(0);
+  const STEPS = plus ? [...TOUR, ...PLUS_TOUR] : TOUR;
+  useEffect(() => { if (!plus) return; const id = setInterval(() => setCrane(Date.now()), 3600e3); return () => clearInterval(id); }, [plus]);
   const [mode, setMode] = useState<Mode>('home');
   const [history, setHistory] = useState<Mode[]>([]);
   const [playing, setPlaying] = useState<Item>(lib.Movies[0] ?? lib.Music[0]);
@@ -127,7 +148,9 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   const board = useRef<HTMLDivElement>(null);
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const cue = useCallback((c: Cue) => playCue(c, { sound, haptic }), [sound, haptic]);
+  const quietOn = plus && ps.quiet && (sleep || (mood === 'auto' ? autoMood() : mood) === 'night');
+  const cue = useCallback((c: Cue) => playCue(c, { sound: sound && !quietOn, haptic }), [sound, haptic, quietOn]);
+  useSpa(plus ? ps.spa : null, sound);
   const hue = theme.followArt ? playing.hue : (() => { const h = theme.primary.replace('#', ''); const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; const hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return Math.round(hh * 60 + 360) % 360; })();
   const accent = `hsl(${hue} 72% 68%)`;
   const accent2 = `hsl(${hue + 50} 75% 62%)`;
@@ -137,13 +160,13 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   useEffect(() => { const id = setInterval(() => setFlight((f) => (f >= 0.98 ? 0.1 : f + 0.0004)), 1000); return () => clearInterval(id); }, []);
   const bumpIdle = useCallback(() => { if (idle.current) clearTimeout(idle.current); idle.current = setTimeout(() => setAmbient(true), 20000); }, []);
   useEffect(() => { bumpIdle(); return () => { if (idle.current) clearTimeout(idle.current); }; }, [bumpIdle]);
-  const flash = (t: string) => setToast({ t, n: Date.now() });
+  const flash = (t: string) => { setToast({ t, n: Date.now() }); if (plus && ps.speak && typeof speechSynthesis !== 'undefined') { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(t)); } };
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(null), 1800); return () => clearTimeout(id); }, [toast]);
   useEffect(() => { if (!volShow) return; const id = setTimeout(() => setVolShow(0), 1400); return () => clearTimeout(id); }, [volShow]);
   useEffect(() => { try { if (!localStorage.getItem(LS_TOUR)) { const id = setTimeout(() => setTour(0), 900); return () => clearTimeout(id); } } catch { /* private mode */ } }, []);
 
   /** returns true if this interaction only woke the screen */
-  const wake = () => { bumpIdle(); if (ambient) { setAmbient(false); cue('wake'); return true; } return false; };
+  const wake = () => { bumpIdle(); if (ambient) { setAmbient(false); cue('wake'); if (plus) setCrane(Date.now()); return true; } return false; };
 
   const go = (m: Mode, viaKey?: number) => {
     if (m === mode) return;
@@ -152,7 +175,9 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   };
   const back = () => { if (wake()) return; cue('tick'); if (sheet) return setSheet(false); const h = [...history]; const m = h.pop(); if (m) { setHistory(h); setMode(m); } };
 
-  const watchList: Item[] = watchCat === 'Games' ? GAMES : lib[watchCat];
+  const kidsOn = plus && ps.kids;
+  const watchList: Item[] = kidsOn ? KIDS : watchCat === 'Games' ? GAMES : lib[watchCat];
+  useEffect(() => { if (kidsOn) setVolume((v) => Math.min(v, 12)); }, [kidsOn]);
   const listenList = lib.Music;
   const carouselList = mode === 'watch' ? watchList : listenList;
 
@@ -169,7 +194,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
     } else if ((mode === 'watch' || mode === 'listen') && carouselList.length) {
       setCarousel((c) => { const v = clamp(c + d, 0, carouselList.length - 1); cue(v === c ? 'boundary' : 'detent'); return v; });
     } else {
-      setVolume((v) => { const n = clamp(v + d, 0, 20); cue(n === v ? 'boundary' : 'detent'); return n; }); setVolShow(Date.now());
+      setVolume((v) => { const n = clamp(v + d, 0, kidsOn ? 12 : 20); cue(n === v ? 'boundary' : 'detent'); return n; }); setVolShow(Date.now());
     }
   };
 
@@ -248,15 +273,64 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
     else if (mode === 'map') { setPoi(-1); flash('Following your flight'); }
     else setIsPlaying((x) => !x);
   };
-  const toggleCall = () => { if (wake()) return; cue('call'); setCall((c) => !c); };
+  const toggleCall = () => { if (wake()) return; cue('call'); if (plus && ps.dnd && !call) flash(`${t('dnd')} · ${t('crewCalled')}`); setCall((c) => !c); };
+  const sendCrew = (items: string[]) => { if (!items.length) return; cue('call'); setPs({ crew: { items, stage: 0 } }); flash(`${t('crewSend')} · ${items.join(', ')}`); };
   const swap = () => {
     cue('bridge'); setComet({ from: 0, to: 360, n: Date.now() });
     flash(monitor === 'movie' ? 'Swapped · flight map on your seat screen' : `Swapped · ${playing.title} on your seat screen`);
     setMonitor((m) => (m === 'movie' ? 'map' : 'movie'));
   };
-  const enterSleep = () => { cue('hardpress'); setSleep(true); setSeat(SEAT_PRESETS['Lay flat']); setLight(0); setIsPlaying(false); setSheet(false); setCall(false); };
-  const exitSleep = () => { cue('wake'); setSleep(false); setSeat(SEAT_PRESETS.Relax); bumpIdle(); flash('Good morning'); };
+  const enterSleep = () => { cue('hardpress'); setSleep(true); setSeat(SEAT_PRESETS['Lay flat']); setLight(0); setIsPlaying(false); setSheet(false); setCall(false); if (plus) setPs({ dnd: true, panel: null }); };
+  const exitSleep = () => { cue('wake'); setSleep(false); setSeat(SEAT_PRESETS.Relax); bumpIdle(); flash('Good morning'); if (plus) { setPs({ dnd: false }); setCrane(Date.now()); } };
   const endTour = () => { setTour(-1); try { localStorage.setItem(LS_TOUR, '1'); } catch { /* private mode */ } };
+
+  /* ---------- Ask Meridian: run parsed phrases, keep a snapshot for Undo ---------- */
+  const ask = (text: string) => {
+    const snap = { light, volume, seat, playing, pos, isPlaying, mode, ps: { ...ps } };
+    const all = [...lib.Movies, ...lib.TV, ...lib.Music, ...KIDS]; const crewItems: string[] = [];
+    const lines = parse(text).map((i): string => {
+      switch (i.k) {
+        case 'light': setLight(i.v); return i.v ? `Reading light ${i.v}%` : 'Reading light off';
+        case 'volume': { const v = i.v === 'mute' ? 0 : i.v === 'up' ? volume + 3 : i.v === 'down' ? volume - 3 : i.v; const n = clamp(v, 0, kidsOn ? 12 : 20); setVolume(n); setVolShow(Date.now()); return i.v === 'mute' ? 'Muted' : `Volume ${n}`; }
+        case 'play': {
+          const q = i.q.replace(/^(the |a |some )/, '');
+          if (/relax|calm|chill|something/.test(q)) { const it = lib.Music[0]; if (it) { setPlaying(it); setPos(0); setIsPlaying(true); } go('home', 0); return `Playing ${it?.title ?? 'music'} · relaxing`; }
+          const hit = all.find((x) => x.title.toLowerCase().includes(q) || x.sub.toLowerCase().includes(q));
+          const it = hit ?? lib.Movies[0];
+          if (it) { setPlaying(it); setPos(0); setIsPlaying(true); go('home', 0); }
+          return hit ? `Playing ${it.title}` : `No “${i.q}” on this flight · closest match: ${it?.title}`;
+        }
+        case 'pause': setIsPlaying(false); return 'Paused';
+        case 'resume': setIsPlaying(true); return 'Playing';
+        case 'next': case 'prev': { const L2 = [...lib.Movies, ...lib.TV]; const k = L2.findIndex((x) => x.title === playing.title); const n = L2[(k + (i.k === 'next' ? 1 : -1) + L2.length) % L2.length]; if (n) { setPlaying(n); setPos(0); } return `${i.k === 'next' ? 'Next' : 'Previous'}: ${n?.title}`; }
+        case 'skip': setPos((x) => clamp(x + i.s, 0, playing.duration - 1)); return `${i.s > 0 ? 'Forward' : 'Back'} ${Math.abs(i.s)} s`;
+        case 'seat': setSeat(SEAT_PRESETS[i.preset]); return `Seat · ${i.preset}`;
+        case 'sleep': enterSleep(); return 'Sleep mode · flat, dark, do not disturb';
+        case 'mode': go(i.m, KEYS.findIndex((k) => k.mode === i.m)); return `Opened ${t(KEYS.find((k) => k.mode === i.m)!.label)}`;
+        case 'crew': if (i.items[0] === 'Call') { setCall(true); return t('crewCalled'); } crewItems.push(...i.items); return `Crew: ${i.items.join(' + ')}`;
+        case 'wake': return `I’ll wake you ${i.what} · gentle light + seat rise`;
+        case 'calm': setPs({ panel: 'calm' }); return 'Calm flight · breathe with the ring';
+        case 'spa': setPs({ spa: i.s }); return `${i.s} playing softly`;
+        case 'kids': setPs({ kids: i.on }); return `${t('kids')} · ${i.on ? t('on') : t('off')}`;
+        case 'lang': setPs({ lang: i.l }); return `Language · ${i.l.toUpperCase()}`;
+        case 'dnd': setPs({ dnd: i.on }); return `${t('dnd')} · ${i.on ? t('on') : t('off')}`;
+        case 'quiet': setPs({ quiet: i.on }); return 'Smart quiet hours on';
+        case 'arrival': setPs({ panel: 'arrival' }); return 'Arrival kit · LHR T2';
+        case 'landing': setPs({ nudge: true, panel: null }); return 'London 6 °C, light rain · jacket reminder set';
+        case 'eta': return `${eta} to London`;
+        case 'swap': swap(); return 'Swapped screens';
+        case 'together': setPs({ together: true }); return 'Watching together with seat 2K';
+        case 'a11y': setPs({ [i.what]: true } as Partial<PlusState>); return `${t(i.what)} · ${t('on')}`;
+        case 'daily': setPs({ panel: 'daily' }); return 'Today’s card + mantra';
+        case 'tour': setTour(0); setPs({ panel: null }); return 'Showing the walkthrough';
+        case 'subs': flash(`Subtitles · ${i.l}`); return `Subtitles · ${i.l[0].toUpperCase() + i.l.slice(1)}`;
+        default: return `Not sure about “${i.q}” · try “dim the lights”`;
+      }
+    });
+    if (crewItems.length) sendCrew(crewItems);
+    const undo = () => { setLight(snap.light); setVolume(snap.volume); setSeat(snap.seat); setPlaying(snap.playing); setPos(snap.pos); setIsPlaying(snap.isPlaying); setMode(snap.mode); setPsRaw({ ...snap.ps, panel: 'ask' }); setSleep(false); };
+    return { lines, undo };
+  };
 
   /* Peek shortcuts: specific to each glass key. "Open <key>" sits in the middle. */
   type PeekItem = { label: string; sub?: string; art?: string; hueX?: number; icon?: IconName; off?: boolean; big?: string; run: () => void };
@@ -366,8 +440,10 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   };
 
   return (
+    <MotionConfig reducedMotion={plus && ps.motion ? 'always' : 'never'}>
     <div ref={board} className="relative select-none touch-none overflow-hidden text-white"
-      style={{ width: BOARD.w, height: BOARD.h, borderRadius: BOARD.r, border: '1px solid rgba(255,255,255,.22)', background: '#030305', fontFamily: theme.font, filter: sim6 ? 'url(#p6bit)' : undefined }}>
+      style={{ width: BOARD.w, height: BOARD.h, borderRadius: BOARD.r, border: '1px solid rgba(255,255,255,.22)', background: '#030305', fontFamily: theme.font,
+        filter: [sim6 ? 'url(#p6bit)' : '', plus && ps.contrast ? 'contrast(1.3) saturate(1.15)' : '', quietOn ? 'brightness(.8)' : ''].filter(Boolean).join(' ') || undefined, transition: 'filter 1.2s' }}>
       {/* 6-bit posterize filter: 64 levels per channel */}
       <svg width="0" height="0" className="absolute">
         <filter id="p6bit" colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%"><feComponentTransfer>
@@ -386,20 +462,20 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
         <div className="text-center leading-tight">
           <p className="text-[46px] font-semibold tabular-nums">{clock}</p>
           <button id="first-monitor" onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (!wake()) swap(); }}
-            className="mt-1 px-5 py-1 rounded-full text-[22px] tracking-[.12em] uppercase border border-white/15 bg-white/5 max-w-[520px] truncate">
-            <span className="text-white/45">Seat screen · </span><span>{monitor === 'movie' ? playing.title : 'Flight map'}</span><span className="ml-2" style={{ color: accent }}>⇄</span>
+            className="mt-1 px-5 py-1 rounded-full text-[22px] tracking-[.12em] uppercase border border-white/15 bg-white/5 truncate" style={{ maxWidth: plus ? 290 : 520 }}>
+            <span className="text-white/45">{plus ? t('seatScreen') : 'Seat screen'} · </span><span>{monitor === 'movie' ? playing.title : 'Flight map'}</span><span className="ml-2" style={{ color: accent }}>⇄</span>
           </button>
         </div>
         <div className="flex gap-5">
           <SoftBtn id="first-home" onPress={() => { if (wake()) return; cue('tick'); go('home'); }} label="Home"><MIcon name="home" size={52} /></SoftBtn>
-          <SoftBtn id="first-call" onPress={toggleCall} label="Call" active={call} accent={accent}>
+          <SoftBtn id="first-call" onPress={toggleCall} onHold={plus ? () => { if (wake()) return; cue('hardpress'); setPs({ panel: 'crew' }); } : undefined} label="Call" active={call} accent={accent}>
             <MIcon name="bell" size={52} />
           </SoftBtn>
         </div>
       </motion.div>
 
       {/* ---------- STAGE ---------- */}
-      <div id="first-stage" className="absolute overflow-hidden" onPointerDown={onStageDown} onPointerUp={onStageUp} onPointerLeave={() => { if (g.current?.hp) clearTimeout(g.current.hp); g.current = null; }}
+      <div id="first-stage" dir={rtl ? 'rtl' : undefined} className="absolute overflow-hidden" onPointerDown={onStageDown} onPointerUp={onStageUp} onPointerLeave={() => { if (g.current?.hp) clearTimeout(g.current.hp); g.current = null; }}
         style={{ left: STAGE.x, top: STAGE.y, width: STAGE.w, height: STAGE.h, borderRadius: STAGE.r, background: 'rgba(255,255,255,.035)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)' }}>
         <AnimatePresence mode="wait">
           <motion.div key={ambient ? 'ambient' : mode} className="absolute inset-0" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}>
@@ -611,6 +687,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
       </svg>
 
       {/* ---------- DIAL: one glass donut, 6 key segments ---------- */}
+      {plus && <CraneFooter color={accent} replay={crane} still={sleep || ps.motion} />}
       <div className="absolute" style={{ left: DIAL.cx - DIAL.lip, top: DIAL.cy - DIAL.lip, width: DIAL.lip * 2, height: DIAL.lip * 2, opacity: sleep ? 0.4 : 1, transition: 'opacity 1.2s' }}>
         <svg id="first-donut" className="absolute inset-0 touch-none" viewBox={`0 0 ${DIAL.lip * 2} ${DIAL.lip * 2}`}
           onPointerDown={onDonutDown} onPointerMove={onDonutMove} onPointerUp={onDonutUp} onPointerCancel={() => { ringDrag.current = null; setDragAngle(null); }}
@@ -687,7 +764,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
               <motion.span animate={{ scale: on ? 1.08 : 1 }} style={{ color: on ? '#fff' : 'rgba(255,255,255,.72)', filter: on ? `drop-shadow(0 0 12px ${accent})` : 'none' }}>
                 <MIcon name={k.icon} size={84} off={lightOff && mode === 'light'} />
               </motion.span>
-              <span className="text-[24px] mt-1" style={{ color: on ? '#fff' : 'rgba(255,255,255,.5)' }}>{k.label}</span>
+              <span className="mt-1" style={{ color: on ? '#fff' : 'rgba(255,255,255,.5)', fontSize: plus && ps.large ? 30 : 24 }}>{plus ? t(k.label) : k.label}</span>
             </div>
           );
         })}
@@ -717,6 +794,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
       {/* airline wordmark, lower left of the board */}
       <div className="absolute left-[70px] bottom-[60px] flex items-center gap-4 opacity-70">
         {theme.logoUrl ? <img src={theme.logoUrl} alt={theme.airline} className="h-[56px] max-w-[180px] object-contain" />
+          : plus ? <svg viewBox="0 0 100 100" width="60" height="60"><CraneMark color={accent} w={4} /><circle cx="50" cy="50" r="46" fill="none" stroke={accent} strokeWidth="4" /></svg>
           : <svg viewBox="0 0 32 24" width="64" height="48"><path d="M1 21 L11 5 L16 13 L19.5 8 L31 21 Z" fill={accent} /></svg>}
         <span className="text-[24px] tracking-[.3em] uppercase text-white/70">{theme.airline}</span>
       </div>
@@ -725,6 +803,12 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
       <button id="first-info" aria-label="How to use" onClick={() => { cue('tick'); setTour(0); }}
         className="absolute right-[70px] bottom-[50px] w-[76px] h-[76px] rounded-full flex items-center justify-center text-[38px] italic text-white/55 hover:text-white transition"
         style={{ boxShadow: 'inset 0 0 0 2px rgba(255,255,255,.2)', fontFamily: 'Georgia, serif' }}>i</button>
+
+      {/* ---------- ENHANCED: Ask, For you, crew menu, wellness, status rail, landing nudge ---------- */}
+      {plus && !sleep && (
+        <PlusLayer st={ps} set={setPs} t={t} accent={accent} cue={cue} flash={flash} eta={eta} onAsk={ask} onCrew={sendCrew}
+          onWake={() => { wake(); }} kidsN={KIDS.length} />
+      )}
 
       {/* ---------- PEEK RING: shortcuts for the glass key under your thumb ---------- */}
       <AnimatePresence>{peek && (() => {
@@ -767,20 +851,21 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
           <motion.div className="absolute rounded-full" style={{ left: DIAL.cx - 450, top: 240, width: 900, height: 900, background: `radial-gradient(circle, hsl(${M.b} 50% 30% / .55), transparent 70%)` }}
             animate={{ scale: [0.9, 1.06, 0.9], opacity: [0.45, 0.9, 0.45] }} transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }} />
           <div className="absolute inset-x-0 text-center" style={{ top: 470 }}>
-            <p className="text-[26px] uppercase tracking-[.3em] text-white/45">Sleep mode</p>
+            <p className="text-[26px] uppercase tracking-[.3em] text-white/45">{plus ? t('sleepMode') : 'Sleep mode'}</p>
             <p className="text-[170px] font-light tabular-nums leading-none mt-4 text-white/85">{clock}</p>
             <div className="flex justify-center gap-4 mt-10 flex-wrap px-20">
               {['Lay flat', 'Lights off', 'Do not disturb sent to crew', 'Wake 40 min before landing'].map((t) => (
                 <span key={t} className="px-6 py-3 rounded-full text-[24px] text-white/65 border border-white/15">{t}</span>
               ))}
             </div>
-            <p className="text-[24px] text-white/35 mt-10">Tap the centre of the dial to wake</p>
+            {plus && <p className="text-[40px] italic mt-10 px-24" style={{ color: accent }}>“{MANTRAS[dayIndex(MANTRAS.length)]}”</p>}
+            <p className="text-[24px] text-white/35 mt-10">{plus ? t('wake') : 'Tap the centre of the dial to wake'}</p>
           </div>
         </motion.div>)}</AnimatePresence>
 
       {/* ---------- FIRST-RUN WALKTHROUGH ---------- */}
       {tour >= 0 && (() => {
-        const s = TOUR[tour]; const c = s.c, rr = s.rect; const low = c ? c.y > 1300 : (rr?.y ?? 0) > 1300;
+        const s = STEPS[tour]; const c = s.c, rr = s.rect; const low = c ? c.y > 1300 : (rr?.y ?? 0) > 1300;
         const spring = { type: 'spring' as const, stiffness: 120, damping: 20 };
         return (
           <div className="absolute inset-0" onPointerDown={(e) => e.stopPropagation()}>
@@ -802,15 +887,15 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
             </svg>
             <motion.div key={tour} className="absolute rounded-[48px] border border-white/15 px-14 py-12" style={{ left: 93, width: 1100, top: low ? 300 : 1480, background: 'rgba(11,14,22,.96)' }}
               initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-              <p className="text-[24px] uppercase tracking-[.25em]" style={{ color: accent }}>How to use · {tour + 1} of {TOUR.length}</p>
+              <p className="text-[24px] uppercase tracking-[.25em]" style={{ color: accent }}>How to use · {tour + 1} of {STEPS.length}</p>
               <p className="text-[60px] font-semibold mt-2">{s.t}</p>
               <p className="text-[36px] text-white/70 mt-4 leading-snug">{s.b}</p>
               <div className="flex items-center mt-10 gap-3">
-                {TOUR.map((_, i) => <span key={i} className="h-3 rounded-full transition-all" style={{ width: i === tour ? 44 : 12, background: i === tour ? accent : 'rgba(255,255,255,.25)' }} />)}
+                {STEPS.map((_, i) => <span key={i} className="h-3 rounded-full transition-all" style={{ width: i === tour ? 44 : 12, background: i === tour ? accent : 'rgba(255,255,255,.25)' }} />)}
                 <span className="flex-1" />
                 <button id="first-tour-skip" onClick={endTour} className="px-8 py-4 text-[30px] text-white/55">Skip</button>
-                <button id="first-tour-next" onClick={() => { cue('tick'); if (tour === TOUR.length - 1) endTour(); else setTour(tour + 1); }}
-                  className="px-10 py-4 rounded-full text-[30px] font-semibold text-black" style={{ background: accent }}>{tour === TOUR.length - 1 ? 'Got it' : 'Next'}</button>
+                <button id="first-tour-next" onClick={() => { cue('tick'); if (tour === STEPS.length - 1) endTour(); else setTour(tour + 1); }}
+                  className="px-10 py-4 rounded-full text-[30px] font-semibold text-black" style={{ background: accent }}>{tour === STEPS.length - 1 ? 'Got it' : 'Next'}</button>
               </div>
             </motion.div>
           </div>
@@ -820,12 +905,18 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
       {/* 6-bit dither: breaks gradient banding on low-depth panels */}
       {dither && <div className="absolute inset-0 pointer-events-none" style={{ backgroundImage: NOISE, opacity: 0.06, mixBlendMode: 'overlay' }} />}
     </div>
+    </MotionConfig>
   );
 }
 
-function SoftBtn({ children, onPress, label, id, active, accent, disabled, size = 130 }: { children: React.ReactNode; onPress: () => void; label: string; id?: string; active?: boolean; accent?: string; disabled?: boolean; size?: number }) {
+function SoftBtn({ children, onPress, onHold, label, id, active, accent, disabled, size = 130 }: { children: React.ReactNode; onPress: () => void; onHold?: () => void; label: string; id?: string; active?: boolean; accent?: string; disabled?: boolean; size?: number }) {
+  const hold = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean }>({ t: null, fired: false });
+  const clear = () => { if (hold.current.t) clearTimeout(hold.current.t); hold.current.t = null; };
   return (
-    <motion.button id={id} aria-label={label} whileTap={{ scale: 0.9 }} onPointerDown={(e) => e.stopPropagation()} onClick={onPress}
+    <motion.button id={id} aria-label={label} whileTap={{ scale: 0.9 }}
+      onPointerDown={(e) => { e.stopPropagation(); hold.current.fired = false; if (onHold) hold.current.t = setTimeout(() => { hold.current.fired = true; onHold(); }, 550); }}
+      onPointerUp={clear} onPointerLeave={clear} onContextMenu={(e) => { if (onHold) e.preventDefault(); }}
+      onClick={() => { if (hold.current.fired) { hold.current.fired = false; return; } onPress(); }}
       className="rounded-full flex items-center justify-center" style={{ width: size, height: size, opacity: disabled ? 0.35 : 1,
         background: active ? accent : 'rgba(255,255,255,.07)', color: active ? '#000' : '#fff', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.14)' }}>
       {children}

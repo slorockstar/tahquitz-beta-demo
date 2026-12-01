@@ -5,7 +5,8 @@ import React from 'react';
    24×24 grid, round caps/joins. `off` draws the diagonal slash used for "off" states. */
 export type IconName =
   | 'plane' | 'bulb' | 'readingLight' | 'home' | 'thermoFan' | 'fan' | 'rewind' | 'forward' | 'pause' | 'play'
-  | 'music' | 'watch' | 'seat' | 'back' | 'bell' | 'map' | 'games' | 'cabinLight' | 'bookLight';
+  | 'music' | 'watch' | 'seat' | 'back' | 'bell' | 'map' | 'games' | 'cabinLight' | 'bookLight'
+  | 'sparkle' | 'grid' | 'mic' | 'leaf' | 'moon' | 'lang' | 'users' | 'bag' | 'eye' | 'heart' | 'sun' | 'wind' | 'kid';
 
 const P: Record<IconName, React.ReactNode> = {
   plane: <path d="M21.5 12c0-.8-.7-1.4-1.5-1.4h-4.6L10.8 3H8.9l2.3 7.6H6.4L4.8 8.4H3.3l.9 3.6-.9 3.6h1.5l1.6-2.2h4.8L8.9 21h1.9l4.6-7.6H20c.8 0 1.5-.6 1.5-1.4z" />,
@@ -27,6 +28,19 @@ const P: Record<IconName, React.ReactNode> = {
   bell: <path d="M6.5 9.5a5.5 5.5 0 1 1 11 0c0 5.5 2.5 7.5 2.5 7.5H4s2.5-2 2.5-7.5M10 20.5h4" />,
   map: <path d="M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5L3.5 20zM9 4v13.5M15 6.5V20" />,
   games: <path d="M7 8h10a4 4 0 0 1 3.9 4.9l-.8 3.5a2 2 0 0 1-3.4.9L14.5 15h-5l-2.2 2.3a2 2 0 0 1-3.4-.9l-.8-3.5A4 4 0 0 1 7 8zM8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01" />,
+  sparkle: <path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5zM18.5 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z" />,
+  grid: <path d="M5 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM15 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z" />,
+  mic: <path d="M12 3.5a2.8 2.8 0 0 1 2.8 2.8v5.4a2.8 2.8 0 0 1-5.6 0V6.3A2.8 2.8 0 0 1 12 3.5zM6 11.5a6 6 0 0 0 12 0M12 17.5v3M9 20.5h6" />,
+  leaf: <path d="M5 19c0-8 5-13.5 15-14 .2 9.5-5 15-12.5 14.5M5 19c2.5-4 5.5-6.8 9-8.5" />,
+  moon: <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" />,
+  lang: <path d="M3.5 5.5h9M8 3.5v2M10.5 5.5c-.8 4-3.4 7-7 8.5M5.5 8.5c1.2 2.4 3.2 4.3 5.5 5.3M13 20.5l3.8-9 3.7 9M14.3 17.5h5" />,
+  users: <path d="M9 11a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 9 11zM3 20c.4-3.5 2.8-5.5 6-5.5s5.6 2 6 5.5M16 5a3 3 0 0 1 0 6M17.5 14.7c2 .5 3.3 2.3 3.5 5.3" />,
+  bag: <path d="M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM9 8V5.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V8M8 8v12M16 8v12" />,
+  eye: <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />,
+  heart: <path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" />,
+  sun: <path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />,
+  wind: <path d="M3 9h11a2.5 2.5 0 1 0-2.5-2.5M3 13h15a2.5 2.5 0 1 1-2.5 2.5M3 17h7" />,
+  kid: <path d="M12 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM7 20.5v-4.5a5 5 0 0 1 10 0v4.5M9.5 7.2h.01M14.5 7.2h.01" />,
 };
 
 export function MIcon({ name, size = 64, color = 'currentColor', off = false, w = 1.6 }: { name: IconName; size?: number; color?: string; off?: boolean; w?: number }) {

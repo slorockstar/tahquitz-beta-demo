@@ -4,6 +4,7 @@ import Link from 'next/link';
 import HandsetFirst, { BOARD, type FirstMood } from '@/components/dashboard/HandsetFirst';
 import DevPanel, { zip } from '@/components/dashboard/HandsetDevPanel';
 import { DEFAULT_THEME, LIBRARY, hexHue, type Theme, type Library } from '@/components/dashboard/HandsetCompact';
+import { LANGS, type Lang } from '@/components/dashboard/firstI18n';
 
 const LS_THEME = 'meridian.theme.v1';
 const LS_LIB = 'meridian.library.v1';
@@ -30,6 +31,16 @@ export default function FirstClassPage() {
   const [dev, setDev] = useState(false);
   const [busy, setBusy] = useState(false);
   const [scale, setScale] = useState(0.3);
+  // ?capture=1 → true-size handset only (for Figma "capture to design")
+  const [capture, setCapture] = useState(false);
+  const [plus, setPlus] = useState(false);
+  const [lang, setLang] = useState<Lang>('en');
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    setCapture(q.has('capture'));
+    try { setPlus(q.has('enhanced') || localStorage.getItem('meridian.first.plus') === '1'); } catch { setPlus(q.has('enhanced')); }
+  }, []);
+  const togglePlus = (v: boolean) => { setPlus(v); try { localStorage.setItem('meridian.first.plus', v ? '1' : '0'); } catch { /* private */ } };
 
   useEffect(() => {
     try {
@@ -69,6 +80,15 @@ export default function FirstClassPage() {
     } finally { setBusy(false); }
   }
 
+  if (capture) {
+    return (
+      <main id="first-capture" style={{ width: BOARD.w, height: BOARD.h, background: '#04060a', fontFamily: theme.font }}>
+        <h1 className="sr-only">Meridian First Class handset (Orbit dial)</h1>
+        <HandsetFirst theme={theme} lib={lib} sim6={sim6} dither={dither} sound={sound} haptic={haptic} mood={mood} plus={plus} lang={lang} />
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-[#04060a] text-white overflow-auto" style={{ fontFamily: theme.font }}>
       <h1 className="sr-only">Meridian First Class handset (Orbit dial)</h1>
@@ -76,6 +96,12 @@ export default function FirstClassPage() {
         <div className="mr-3">
           <div className="text-sm font-semibold tracking-wide">Meridian First · Orbit</div>
           <div className="text-[10px] text-white/40">1286 × 2590 · 6-bit panel · Qt target</div>
+        </div>
+        <div id="first-edition" className="flex rounded-full p-1 bg-white/[0.05] border border-white/15 mr-1">
+          {([[false, 'Classic'], [true, '✦ Enhanced']] as const).map(([v, l]) => (
+            <button key={l} onClick={() => togglePlus(v)} className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${plus === v ? 'text-black' : 'text-white/55 hover:text-white'}`}
+              style={plus === v ? { background: theme.primary } : undefined}>{l}</button>
+          ))}
         </div>
         <Toggle id="first-6bit" on={sim6} set={setSim6}>6-bit preview</Toggle>
         <Toggle id="first-dither" on={dither} set={setDither}>Dither</Toggle>
@@ -87,6 +113,12 @@ export default function FirstClassPage() {
             <option key={v} value={v} className="bg-black">{l}</option>
           ))}
         </select>
+        {plus && (
+          <select id="first-lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)}
+            className="px-3 py-1.5 rounded-full text-xs bg-white/[0.05] border border-white/15 text-white/80 outline-none">
+            {LANGS.map((l) => <option key={l.id} value={l.id} className="bg-black">{l.name}</option>)}
+          </select>
+        )}
         <div className="flex-1" />
         <Link id="first-history" href="/demo?simulate=true&device=handset" className="text-xs text-white/45 hover:text-white">Economy · Premium · Business →</Link>
         <button id="first-kit" onClick={downloadKit} disabled={busy} className="px-3 py-1.5 rounded-full text-xs font-medium bg-white/10 hover:bg-white/20 border border-white/15">{busy ? 'Packing…' : '⬇ First Class kit (Figma + Qt)'}</button>
@@ -96,7 +128,7 @@ export default function FirstClassPage() {
         <section className="flex-1 flex items-center justify-center py-6" style={{ minHeight: 'calc(100vh - 64px)' }}>
           <div style={{ width: BOARD.w * scale, height: BOARD.h * scale }}>
             <div style={{ width: BOARD.w, height: BOARD.h, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-              <HandsetFirst theme={theme} lib={lib} sim6={sim6} dither={dither} sound={sound} haptic={haptic} mood={mood} />
+              <HandsetFirst theme={theme} lib={lib} sim6={sim6} dither={dither} sound={sound} haptic={haptic} mood={mood} plus={plus} lang={lang} />
             </div>
           </div>
         </section>

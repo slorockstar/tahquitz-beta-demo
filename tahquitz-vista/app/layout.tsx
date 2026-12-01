@@ -25,6 +25,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      {process.env.NODE_ENV === "development" && (
+        <head>
+          {/* Figma "capture to design" helper — local dev only */}
+          <script src="https://mcp.figma.com/mcp/html-to-design/capture.js" async></script>
+        </head>
+      )}
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
