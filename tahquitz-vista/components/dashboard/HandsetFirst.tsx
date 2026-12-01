@@ -151,9 +151,11 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   const quietOn = plus && ps.quiet && (sleep || (mood === 'auto' ? autoMood() : mood) === 'night');
   const cue = useCallback((c: Cue) => playCue(c, { sound: sound && !quietOn, haptic }), [sound, haptic, quietOn]);
   useSpa(plus ? ps.spa : null, sound);
-  const hue = theme.followArt ? playing.hue : (() => { const h = theme.primary.replace('#', ''); const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; const hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return Math.round(hh * 60 + 360) % 360; })();
+  const hexToHue = (hex: string) => { const h = hex.replace('#', ''); const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; const hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return Math.round(hh * 60 + 360) % 360; };
+  const hue = theme.followArt ? playing.hue : hexToHue(theme.primary);
+  const hue2 = theme.followArt ? hue + 50 : hexToHue(theme.secondary);
   const accent = `hsl(${hue} 72% 68%)`;
-  const accent2 = `hsl(${hue + 50} 75% 62%)`;
+  const accent2 = `hsl(${hue2} 75% 62%)`;
 
   // clocks
   useEffect(() => { if (!isPlaying) return; const id = setInterval(() => setPos((p) => (p + 1) % Math.max(1, playing.duration)), 1000); return () => clearInterval(id); }, [isPlaying, playing]);
@@ -453,7 +455,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
 
       {/* ambient backdrop: content colour + mood colour, ≤3-stop gradients (banding-safe on 6-bit) */}
       <motion.div className="absolute inset-0" animate={{ opacity: ambient || sleep ? 0.35 : 1 }} transition={{ duration: 1.2 }}
-        style={{ background: `radial-gradient(1100px 900px at 20% 8%, hsl(${hue} ${M.s}% ${M.l}%), transparent 70%), radial-gradient(1000px 1000px at 90% 75%, hsl(${M.b} ${M.s}% ${Math.max(8, M.l - 4)}%), transparent 70%)`, transition: 'background 1.5s' }} />
+        style={{ background: `radial-gradient(1100px 900px at 20% 8%, hsl(${hue} ${M.s}% ${M.l}%), transparent 70%), radial-gradient(1000px 1000px at 90% 75%, hsl(${theme.followArt ? M.b : hue2} ${M.s}% ${Math.max(8, M.l - 4)}%), transparent 70%)`, transition: 'background 1.5s' }} />
       <MoodFx fx={M.fx} />
 
       {/* ---------- SOFT STRIP ---------- */}
@@ -851,7 +853,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
         <motion.div className="absolute inset-x-0 top-0" style={{ height: 1400 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1.2 }}
           onPointerDown={(e) => { e.stopPropagation(); flash('Tap the centre of the dial to wake'); }}>
           <div className="absolute inset-0" style={{ background: 'linear-gradient(rgba(0,0,0,.92) 80%, transparent)' }} />
-          <motion.div className="absolute rounded-full" style={{ left: DIAL.cx - 450, top: 240, width: 900, height: 900, background: `radial-gradient(circle, hsl(${M.b} 50% 30% / .55), transparent 70%)` }}
+          <motion.div className="absolute rounded-full" style={{ left: DIAL.cx - 450, top: 240, width: 900, height: 900, background: `radial-gradient(circle, hsl(${theme.followArt ? M.b : hue2} 50% 30% / .55), transparent 70%)` }}
             animate={{ scale: [0.9, 1.06, 0.9], opacity: [0.45, 0.9, 0.45] }} transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }} />
           <div className="absolute inset-x-0 text-center" style={{ top: 470 }}>
             <p className="text-[26px] uppercase tracking-[.3em] text-white/45">{plus ? t('sleepMode') : 'Sleep mode'}</p>

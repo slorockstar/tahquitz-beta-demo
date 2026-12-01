@@ -265,7 +265,7 @@ export default function DevPanel({ theme, setTheme, lib, setLib, mood, onReset, 
   const mediaIn = useRef<HTMLInputElement>(null);
   const importIn = useRef<HTMLInputElement>(null);
 
-  const set = <K extends keyof Theme>(k: K, v: Theme[K]) => setTheme((t) => ({ ...t, [k]: v }));
+  const set = <K extends keyof Theme>(k: K, v: Theme[K]) => setTheme((t) => ({ ...t, [k]: v, ...((k === 'primary' || k === 'secondary') ? { followArt: false } : {}) }));
   const updItem = (kind: Kind, i: number, patch: Partial<Item>) =>
     setLib((l) => ({ ...l, [kind]: l[kind].map((it, j) => (j === i ? { ...it, ...patch } : it)) }));
   const moveItem = (kind: Kind, i: number, d: -1 | 1) => setLib((l) => {
