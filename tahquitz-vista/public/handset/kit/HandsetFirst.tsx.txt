@@ -6,7 +6,7 @@ import type { Theme, Library, Item } from './HandsetCompact';
 import { playCue, type Cue } from './firstHaptics';
 import { MIcon, type IconName } from './firstIcons';
 import Globe, { POIS } from './firstGlobe';
-import { PlusLayer, CraneFooter, CraneMark, useSpa, PLUS0, type PlusState } from './firstPlus';
+import { PlusLayer, CraneFooter, useSpa, PLUS0, type PlusState } from './firstPlus';
 import { tr, isRtl, MANTRAS, dayIndex, type Lang } from './firstI18n';
 import { parse } from './firstCommand';
 
@@ -163,7 +163,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   const flash = (t: string) => { setToast({ t, n: Date.now() }); if (plus && ps.speak && typeof speechSynthesis !== 'undefined') { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(t)); } };
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(null), 1800); return () => clearTimeout(id); }, [toast]);
   useEffect(() => { if (!volShow) return; const id = setTimeout(() => setVolShow(0), 1400); return () => clearTimeout(id); }, [volShow]);
-  useEffect(() => { try { if (!localStorage.getItem(LS_TOUR)) { const id = setTimeout(() => setTour(0), 900); return () => clearTimeout(id); } } catch { /* private mode */ } }, []);
+  useEffect(() => { try { const q = new URLSearchParams(window.location.search); const pn = q.get('panel'); if (pn) setPs({ panel: pn as PlusState['panel'] }); if (q.has('capture')) return; if (!localStorage.getItem(LS_TOUR)) { const id = setTimeout(() => setTour(0), 900); return () => clearTimeout(id); } } catch { /* private mode */ } }, [setPs]);
 
   /** returns true if this interaction only woke the screen */
   const wake = () => { bumpIdle(); if (ambient) { setAmbient(false); cue('wake'); if (plus) setCrane(Date.now()); return true; } return false; };
@@ -441,7 +441,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
 
   return (
     <MotionConfig reducedMotion={plus && ps.motion ? 'always' : 'never'}>
-    <div ref={board} className="relative select-none touch-none overflow-hidden text-white"
+    <div ref={board} className={`relative select-none touch-none overflow-hidden text-white${plus ? ' first-big' : ''}${plus && ps.large ? ' first-larger' : ''}`}
       style={{ width: BOARD.w, height: BOARD.h, borderRadius: BOARD.r, border: '1px solid rgba(255,255,255,.22)', background: '#030305', fontFamily: theme.font,
         filter: [sim6 ? 'url(#p6bit)' : '', plus && ps.contrast ? 'contrast(1.3) saturate(1.15)' : '', quietOn ? 'brightness(.8)' : ''].filter(Boolean).join(' ') || undefined, transition: 'filter 1.2s' }}>
       {/* 6-bit posterize filter: 64 levels per channel */}
@@ -462,12 +462,15 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
         <div className="text-center leading-tight">
           <p className="text-[46px] font-semibold tabular-nums">{clock}</p>
           <button id="first-monitor" onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (!wake()) swap(); }}
-            className="mt-1 px-5 py-1 rounded-full text-[22px] tracking-[.12em] uppercase border border-white/15 bg-white/5 truncate" style={{ maxWidth: plus ? 290 : 520 }}>
+            className="mt-1 px-5 py-1 rounded-full text-[22px] tracking-[.12em] uppercase border border-white/15 bg-white/5 truncate" style={{ maxWidth: plus ? 400 : 520 }}>
             <span className="text-white/45">{plus ? t('seatScreen') : 'Seat screen'} · </span><span>{monitor === 'movie' ? playing.title : 'Flight map'}</span><span className="ml-2" style={{ color: accent }}>⇄</span>
           </button>
         </div>
         <div className="flex gap-5">
-          <SoftBtn id="first-home" onPress={() => { if (wake()) return; cue('tick'); go('home'); }} label="Home"><MIcon name="home" size={52} /></SoftBtn>
+          {plus ? (<>
+            <SoftBtn id="first-plus-ask" onPress={() => { if (wake()) return; cue('tick'); setPs({ panel: ps.panel === 'ask' ? null : 'ask' }); }} label={t('ask')} active={ps.panel === 'ask'} accent={accent}><MIcon name="sparkle" size={58} /></SoftBtn>
+            <SoftBtn id="first-plus-hub" onPress={() => { if (wake()) return; cue('tick'); setPs({ panel: ps.panel === 'hub' ? null : 'hub' }); }} label={t('hub')} active={ps.panel === 'hub'} accent={accent}><MIcon name="grid" size={54} /></SoftBtn>
+          </>) : <SoftBtn id="first-home" onPress={() => { if (wake()) return; cue('tick'); go('home'); }} label="Home"><MIcon name="home" size={52} /></SoftBtn>}
           <SoftBtn id="first-call" onPress={toggleCall} onHold={plus ? () => { if (wake()) return; cue('hardpress'); setPs({ panel: 'crew' }); } : undefined} label="Call" active={call} accent={accent}>
             <MIcon name="bell" size={52} />
           </SoftBtn>
@@ -526,7 +529,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
                 <div className="absolute left-14 right-14 bottom-10">
                   <p className="text-[24px] tracking-[.25em] uppercase text-white/45 mb-3">Up next</p>
                   <div className="flex gap-6">
-                    {upNext.map((it) => (
+                    {upNext.slice(0, plus ? 2 : 3).map((it) => (
                       <button key={it.title} onPointerDown={(e) => e.stopPropagation()} onClick={() => { cue('select'); setPlaying(it); setPos(0); setIsPlaying(true); flash('Playing on your screen'); }}
                         className="flex-1 rounded-[28px] overflow-hidden text-left bg-white/5 border border-white/10">
                         <div className="h-[84px]" style={{ background: it.art ? `url(${it.art}) center/cover` : `hsl(${it.hue} 40% 25%)` }} />
@@ -564,7 +567,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
                 <div className="absolute inset-x-14 text-center" style={{ bottom: 70 }}>
                   <p className="text-[64px] font-semibold truncate">{carouselList[carousel]?.title ?? 'Nothing here yet'}</p>
                   <p className="text-[34px] text-white/55 truncate">{carouselList[carousel]?.sub}</p>
-                  <p className="text-[24px] text-white/35 mt-4 tracking-widest uppercase">Turn the glass ring or swipe · tap the centre to play</p>
+                  <p className="text-[24px] text-white/35 mt-4 tracking-widest uppercase">{plus ? 'Turn the ring · tap the centre to play' : 'Turn the glass ring or swipe · tap the centre to play'}</p>
                 </div>
               </div>
             ) : mode === 'seat' ? (
@@ -572,7 +575,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
                 <div className="flex items-end justify-between">
                   <div>
                     <p className="text-[26px] tracking-[.25em] uppercase" style={{ color: accent }}>Seat · {parts.length === 4 ? 'All' : parts.join(' + ')}</p>
-                    <p className="text-[22px] text-white/45 mt-1">Tap parts to combine · turn the ring to move them together</p>
+                    <p className="text-[22px] text-white/45 mt-1 first-hide">Tap parts to combine · turn the ring to move them together</p>
                   </div>
                 </div>
                 <div className="-mx-14">{seatSvg()}</div>
@@ -629,8 +632,8 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
                       </motion.div>
                     );
                   })() : (
-                    <motion.div key="tiles" className="absolute left-10 right-10 bottom-10 grid grid-cols-3 gap-4" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} transition={{ duration: 0.3 }}>
-                      {[['Time to London', eta], ['Altitude', '38,000 ft'], ['Ground speed', '572 mph'], ['Local time LHR', new Date(Date.now() + 8 * 3600e3).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })], ['Outside', '−56 °C'], ['Next', nextPoi ? nextPoi.name : 'London']].map(([k, v]) => (
+                    <motion.div key="tiles" className={`absolute left-10 right-10 bottom-10 grid ${plus ? 'grid-cols-2' : 'grid-cols-3'} gap-4`} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} transition={{ duration: 0.3 }}>
+                      {[['Time to London', eta], ['Altitude', '38,000 ft'], ['Ground speed', '572 mph'], ['Local time LHR', new Date(Date.now() + 8 * 3600e3).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })], ['Outside', '−56 °C'], ['Next', nextPoi ? nextPoi.name : 'London']].filter(([k]) => !plus || ['Time to London', 'Local time LHR', 'Outside', 'Next'].includes(k)).map(([k, v]) => (
                         <div key={k} className="rounded-[28px] bg-black/45 backdrop-blur border border-white/10 px-6 py-5">
                           <p className="text-[22px] uppercase tracking-widest text-white/45">{k}</p>
                           <p className="text-[38px] font-semibold tabular-nums truncate">{v}</p>
@@ -764,7 +767,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
               <motion.span animate={{ scale: on ? 1.08 : 1 }} style={{ color: on ? '#fff' : 'rgba(255,255,255,.72)', filter: on ? `drop-shadow(0 0 12px ${accent})` : 'none' }}>
                 <MIcon name={k.icon} size={84} off={lightOff && mode === 'light'} />
               </motion.span>
-              <span className="mt-1" style={{ color: on ? '#fff' : 'rgba(255,255,255,.5)', fontSize: plus && ps.large ? 30 : 24 }}>{plus ? t(k.label) : k.label}</span>
+              <span className="mt-1" style={{ color: on ? '#fff' : 'rgba(255,255,255,.5)', fontSize: plus ? (ps.large ? 36 : 31) : 24, fontWeight: plus ? 500 : undefined }}>{plus ? t(k.label) : k.label}</span>
             </div>
           );
         })}
@@ -794,7 +797,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
       {/* airline wordmark, lower left of the board */}
       <div className="absolute left-[70px] bottom-[60px] flex items-center gap-4 opacity-70">
         {theme.logoUrl ? <img src={theme.logoUrl} alt={theme.airline} className="h-[56px] max-w-[180px] object-contain" />
-          : plus ? <svg viewBox="0 0 100 100" width="60" height="60"><CraneMark color={accent} w={4} /><circle cx="50" cy="50" r="46" fill="none" stroke={accent} strokeWidth="4" /></svg>
+          : plus ? <span className="block w-[64px] h-[64px]" style={{ background: accent, WebkitMask: 'url(/handset/brand/crane.png) center/contain no-repeat', mask: 'url(/handset/brand/crane.png) center/contain no-repeat' }} />
           : <svg viewBox="0 0 32 24" width="64" height="48"><path d="M1 21 L11 5 L16 13 L19.5 8 L31 21 Z" fill={accent} /></svg>}
         <span className="text-[24px] tracking-[.3em] uppercase text-white/70">{theme.airline}</span>
       </div>

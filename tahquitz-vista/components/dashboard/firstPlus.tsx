@@ -7,7 +7,7 @@ import { MIcon, type IconName } from './firstIcons';
 import { LANGS, DAILY, MANTRAS, dayIndex, isRtl, type Lang } from './firstI18n';
 import { SUGGEST } from './firstCommand';
 
-export type Panel = null | 'hub' | 'wellness' | 'calm' | 'daily' | 'arrival' | 'a11y' | 'lang' | 'crew' | 'ask' | 'together';
+export type Panel = null | 'hub' | 'wellness' | 'calm' | 'daily' | 'arrival' | 'a11y' | 'lang' | 'crew' | 'ask' | 'together' | 'settings';
 export type PlusState = {
   lang: Lang; kids: boolean; dnd: boolean; quiet: boolean; large: boolean; contrast: boolean; motion: boolean; speak: boolean;
   together: boolean; panel: Panel; crew: { items: string[]; stage: 0 | 1 | 2 } | null; nudge: boolean; spa: string | null;
@@ -27,17 +27,16 @@ export function CraneMark({ color, w = 3 }: { color: string; w?: number }) {
     </g>
   );
 }
-/** Big crane behind the dial: starts zoomed on the wing tip, pulls back to reveal the bird, then the circle draws itself. */
+/** Big crane behind the dial, using the airline's own logo file as a mask (exact artwork, takes the accent colour).
+    Starts zoomed in on the wing tip, then pulls back to reveal the whole crane in its ring. */
+export const CRANE_SRC = '/handset/brand/crane.png';
 export function CraneFooter({ color, replay, still }: { color: string; replay: number; still: boolean }) {
   return (
-    <div className="absolute pointer-events-none" style={{ left: 643 - 560, top: 1960 - 560, width: 1120, height: 1120, opacity: still ? 0.05 : 0.1 }}>
-      <motion.svg key={replay} width="1120" height="1120" initial={{ viewBox: '70 22 18 18' } as never}
-        animate={{ viewBox: '0 0 100 100' } as never} transition={{ duration: still ? 0 : 6.5, ease: [0.25, 0.1, 0.1, 1] }}>
-        <CraneMark color={color} w={1.4} />
-        <motion.circle cx="50" cy="50" r="47" fill="none" stroke={color} strokeWidth="1.4"
-          initial={{ pathLength: still ? 1 : 0 }} animate={{ pathLength: 1 }} transition={{ delay: still ? 0 : 5.2, duration: 2.2, ease: 'easeInOut' }}
-          style={{ rotate: -90, originX: '50%', originY: '50%' }} />
-      </motion.svg>
+    <div className="absolute pointer-events-none overflow-hidden rounded-full" style={{ left: 643 - 560, top: 1960 - 560, width: 1120, height: 1120, opacity: still ? 0.06 : 0.12 }}>
+      <motion.div key={replay} className="absolute inset-0"
+        style={{ background: color, WebkitMask: `url(${CRANE_SRC}) center/contain no-repeat`, mask: `url(${CRANE_SRC}) center/contain no-repeat`, transformOrigin: '76% 34%' }}
+        initial={{ scale: still ? 1 : 4.2, opacity: still ? 1 : 0 }} animate={{ scale: 1, opacity: 1 }}
+        transition={{ scale: { duration: still ? 0 : 6.5, ease: [0.25, 0.1, 0.1, 1] }, opacity: { duration: 1.2 } }} />
     </div>
   );
 }
@@ -69,8 +68,8 @@ function Sheet({ title, icon, accent, onClose, children, rtl, contrast }: { titl
       initial={{ opacity: 0, y: 40, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 30, scale: 0.98 }} transition={{ type: 'spring', stiffness: 220, damping: 26 }}>
       <div className="flex items-center gap-5 px-14 pt-12 pb-6">
         <span style={{ color: accent }}><MIcon name={icon} size={60} /></span>
-        <p className="text-[52px] font-semibold flex-1">{title}</p>
-        <button onClick={onClose} aria-label="Close" className="w-[96px] h-[96px] rounded-full bg-white/8 text-[44px] text-white/70">×</button>
+        <p className="text-[56px] font-semibold flex-1">{title}</p>
+        <button onClick={onClose} aria-label="Close" className="w-[120px] h-[120px] rounded-full bg-white/10 text-[60px] text-white/80">×</button>
       </div>
       <div className="px-14 pb-12 overflow-y-auto" style={{ height: STAGE.h - 170 }}>{children}</div>
     </motion.div>
@@ -82,15 +81,15 @@ const Tile = ({ icon, label, sub, on, accent, onClick, onHold }: { icon: IconNam
     <motion.button whileTap={{ scale: 0.96 }} onClick={() => { if (!fired.current) onClick(); fired.current = false; }}
       onPointerDown={() => { if (onHold) t.current = setTimeout(() => { fired.current = true; onHold(); }, 2000); }}
       onPointerUp={() => { if (t.current) clearTimeout(t.current); }} onPointerLeave={() => { if (t.current) clearTimeout(t.current); }}
-      className="rounded-[36px] p-7 text-start flex flex-col gap-3 border" style={{ background: on ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.04)', borderColor: on ? accent : 'rgba(255,255,255,.1)' }}>
-      <span style={{ color: on ? accent : '#fff' }}><MIcon name={icon} size={64} /></span>
-      <span className="text-[34px] font-semibold leading-tight">{label}</span>
-      {sub && <span className="text-[24px] text-white/50 leading-snug">{sub}</span>}
+      className="rounded-[40px] p-9 text-start flex flex-col gap-4 border min-h-[230px]" style={{ background: on ? 'rgba(255,255,255,.1)' : 'rgba(255,255,255,.04)', borderColor: on ? accent : 'rgba(255,255,255,.1)' }}>
+      <span style={{ color: on ? accent : '#fff' }}><MIcon name={icon} size={76} /></span>
+      <span className="text-[44px] font-semibold leading-tight">{label}</span>
+      {sub && <span className="text-[30px] text-white/55 leading-snug">{sub}</span>}
     </motion.button>
   );
 };
 const Row = ({ label, on, accent, onClick }: { label: string; on: boolean; accent: string; onClick: () => void }) => (
-  <button onClick={onClick} className="w-full flex items-center justify-between py-7 border-b border-white/10 text-[38px]">
+  <button onClick={onClick} className="w-full flex items-center justify-between py-8 border-b border-white/10 text-[40px]">
     <span>{label}</span>
     <span className="w-[120px] h-[64px] rounded-full relative transition-colors" style={{ background: on ? accent : 'rgba(255,255,255,.15)' }}>
       <motion.span className="absolute top-[6px] w-[52px] h-[52px] rounded-full bg-white" animate={{ left: on ? 62 : 6 }} transition={{ type: 'spring', stiffness: 400, damping: 30 }} />
@@ -98,8 +97,8 @@ const Row = ({ label, on, accent, onClick }: { label: string; on: boolean; accen
   </button>
 );
 
-const CREW = ['clearTable', 'makeBed', 'plates', 'snack', 'blanket', 'bag', 'wakeMeal', 'surprise'];
-const DRINKS = ['Still water', 'Sparkling water', 'Champagne', 'Coffee', 'Tea', 'Orange juice'];
+const CREW = ['clearTable', 'makeBed', 'plates', 'blanket', 'snack'];
+const DRINKS = ['Water', 'Champagne', 'Coffee', 'Tea'];
 const NOISES: [string, string][] = [
   ['A thud under your feet after take-off', 'The wheels folding away. Totally normal.'],
   ['A whirring sound from the wings', 'Flaps moving to help the plane fly slower and smoother.'],
@@ -109,8 +108,8 @@ const NOISES: [string, string][] = [
 ];
 const ARRIVAL: [IconName, string, string][] = [
   ['wind', 'London · 6 °C', 'Light rain, clearing by 3 pm'], ['map', 'Terminal 2', 'Gate B42 · 9 min walk to passport control'],
-  ['plane', 'Connection LH 902', 'To Frankfurt · Gate A18 · boarding 11:05'], ['bag', 'Bags', 'Belt 7 · priority bags first'],
-  ['users', 'Into the city', 'Heathrow Express 15 min · taxi ~55 min · Uber ~£48'], ['sparkle', 'Wi-Fi', 'Lounge: LH-FIRST · code CRANE26'],
+  ['bag', 'Bags', 'Belt 7 · priority bags first'],
+  ['users', 'Into the city', 'Heathrow Express 15 min · taxi ~55 min'],
 ];
 
 export function PlusLayer({ st, set, t, accent, cue, flash, eta, onAsk, onCrew, onWake, kidsN }: {
@@ -146,14 +145,6 @@ export function PlusLayer({ st, set, t, accent, cue, flash, eta, onAsk, onCrew, 
 
   return (
     <>
-      {/* extra soft keys next to Back: Ask + For you */}
-      {(['ask', 'hub'] as const).map((p, i) => (
-        <motion.button key={p} id={`first-plus-${p}`} aria-label={t(p)} whileTap={{ scale: 0.9 }} onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => { cue('tick'); onWake(); set({ panel: st.panel === p ? null : p }); }}
-          className="absolute rounded-full flex items-center justify-center" style={{ left: 205 + i * 110, top: 85, width: 100, height: 100, background: st.panel === p ? accent : 'rgba(255,255,255,.07)', color: st.panel === p ? '#000' : '#fff', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.14)' }}>
-          <MIcon name={p === 'ask' ? 'sparkle' : 'grid'} size={44} />
-        </motion.button>
-      ))}
       {/* DND: amber halo on the Call key */}
       {st.dnd && <motion.div className="absolute rounded-full pointer-events-none" style={{ left: 1226 - 130 - 8, top: 70 - 8, width: 146, height: 146, boxShadow: '0 0 0 4px hsl(35 95% 60%), 0 0 40px hsl(35 95% 55% / .6)' }} animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 3, repeat: Infinity }} />}
 
@@ -165,7 +156,7 @@ export function PlusLayer({ st, set, t, accent, cue, flash, eta, onAsk, onCrew, 
             st.dnd && { k: 'dnd', icon: 'moon' as IconName, txt: t('dnd') },
             st.kids && { k: 'kids', icon: 'kid' as IconName, txt: `${t('kids')} · ${kidsN}` },
             st.spa && { k: 'spa', icon: 'leaf' as IconName, txt: st.spa }].filter(Boolean).map((c) => { const x = c as { k: string; icon: IconName; txt: string }; return (
-            <motion.span key={x.k} layout className="flex items-center gap-3 px-6 rounded-full text-[24px] whitespace-nowrap border border-white/15 bg-black/50 backdrop-blur" style={{ height: 56, fontSize: 24 * fs }}
+            <motion.span key={x.k} layout className="flex items-center gap-3 px-6 rounded-full text-[24px] whitespace-nowrap border border-white/15 bg-black/50 backdrop-blur" style={{ height: 64, fontSize: 30 * fs }}
               initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
               <span style={{ color: x.k === 'dnd' ? 'hsl(35 95% 62%)' : accent }}><MIcon name={x.icon} size={32} /></span>{x.txt}
             </motion.span>); })}
@@ -194,23 +185,29 @@ export function PlusLayer({ st, set, t, accent, cue, flash, eta, onAsk, onCrew, 
 
       <AnimatePresence>
         {st.panel === 'hub' && S({ title: t('hub'), icon: 'grid', children: (
-          <div className="grid grid-cols-3 gap-5">
-            <Tile icon="leaf" label={t('wellness')} sub={`${t('spa')} · ${t('calm')}`} accent={accent} onClick={() => set({ panel: 'wellness' })} />
-            <Tile icon="heart" label={t('daily')} sub={t('mantra')} accent={accent} onClick={() => set({ panel: 'daily' })} />
+          <div className="grid grid-cols-2 gap-6">
+            <Tile icon="leaf" label={t('wellness')} sub={t('calm')} accent={accent} onClick={() => set({ panel: 'wellness' })} />
+            <Tile icon="heart" label={t('daily')} accent={accent} onClick={() => set({ panel: 'daily' })} />
+            <Tile icon="users" label={t('shared')} on={st.together} accent={accent} onClick={() => set({ panel: 'together' })} />
+            <Tile icon="bag" label={t('arrival')} accent={accent} onClick={() => set({ panel: 'arrival' })} />
             <Tile icon="kid" label={t('kids')} sub={st.kids ? t('parent') : undefined} on={st.kids} accent={accent} onClick={() => { if (!st.kids) { set({ kids: true, panel: null }); flash(`${t('kids')} · ${t('on')}`); } else flash(t('parent')); }} onHold={() => { set({ kids: false }); cue('select'); flash(`${t('kids')} · ${t('off')}`); }} />
-            <Tile icon="users" label={t('shared')} sub="Seat 2K · Anna" on={st.together} accent={accent} onClick={() => set({ panel: 'together' })} />
-            <Tile icon="moon" label={t('dnd')} on={st.dnd} accent={accent} onClick={() => { set({ dnd: !st.dnd }); flash(`${t('dnd')} · ${st.dnd ? t('off') : t('on')}`); }} />
-            <Tile icon="bag" label={t('arrival')} sub="LHR · T2" accent={accent} onClick={() => set({ panel: 'arrival' })} />
-            <Tile icon="sun" label={t('quiet')} sub="Auto · cabin night" on={st.quiet} accent={accent} onClick={() => { set({ quiet: !st.quiet }); flash(`${t('quiet')} · ${st.quiet ? t('off') : t('on')}`); }} />
-            <Tile icon="eye" label={t('a11y')} accent={accent} onClick={() => set({ panel: 'a11y' })} />
-            <Tile icon="lang" label={t('language')} sub={LANGS.find((l) => l.id === st.lang)?.name} accent={accent} onClick={() => set({ panel: 'lang' })} />
+            <Tile icon="eye" label="Settings" sub={`${t('dnd')} · ${t('language')} · Aa`} accent={accent} onClick={() => set({ panel: 'settings' })} />
           </div>) })}
+
+        {st.panel === 'settings' && S({ title: 'Settings', icon: 'eye', children: (<>
+          <Row label={t('dnd')} on={st.dnd} accent={accent} onClick={() => set({ dnd: !st.dnd })} />
+          <Row label={t('large')} on={st.large} accent={accent} onClick={() => set({ large: !st.large })} />
+          <Row label={t('contrast')} on={st.contrast} accent={accent} onClick={() => set({ contrast: !st.contrast })} />
+          <Row label={t('quiet')} on={st.quiet} accent={accent} onClick={() => set({ quiet: !st.quiet })} />
+          <Row label={t('motion')} on={st.motion} accent={accent} onClick={() => set({ motion: !st.motion })} />
+          <Row label={t('speak')} on={st.speak} accent={accent} onClick={() => set({ speak: !st.speak })} />
+          <button onClick={() => set({ panel: 'lang' })} className="w-full flex items-center justify-between py-8 text-[40px]"><span>{t('language')}</span><span className="text-white/60">{LANGS.find((l) => l.id === st.lang)?.name} ›</span></button></>) })}
 
         {st.panel === 'wellness' && S({ title: t('wellness'), icon: 'leaf', children: (<>
           <p className="text-[26px] uppercase tracking-[.22em] text-white/45 mb-4">{t('spa')}</p>
-          <div className="grid grid-cols-5 gap-4 mb-10">
-            {['Rain', 'Ocean', 'Forest', 'White noise', 'Brown noise'].map((s) => (
-              <button key={s} onClick={() => { cue('select'); set({ spa: st.spa === s ? null : s }); }} className="py-8 rounded-[28px] text-[28px] border" style={{ borderColor: st.spa === s ? accent : 'rgba(255,255,255,.12)', background: st.spa === s ? 'rgba(255,255,255,.1)' : 'transparent' }}>{s}</button>
+          <div className="grid grid-cols-3 gap-5 mb-10">
+            {['Rain', 'Ocean', 'Brown noise'].map((s) => (
+              <button key={s} onClick={() => { cue('select'); set({ spa: st.spa === s ? null : s }); }} className="py-10 rounded-[32px] text-[36px] border" style={{ borderColor: st.spa === s ? accent : 'rgba(255,255,255,.12)', background: st.spa === s ? 'rgba(255,255,255,.1)' : 'transparent' }}>{s}</button>
             ))}
           </div>
           <div className="grid grid-cols-2 gap-5">
@@ -229,7 +226,7 @@ export function PlusLayer({ st, set, t, accent, cue, flash, eta, onAsk, onCrew, 
           </div>
           <p className="text-[30px] text-center text-white/65 mt-4">{t('smooth')} · 40 min · {eta}</p>
           <p className="text-[26px] uppercase tracking-[.22em] text-white/45 mt-8 mb-2">{t('noises')}</p>
-          {NOISES.map(([a, b]) => <div key={a} className="py-4 border-b border-white/10"><p className="text-[32px] font-medium">{a}</p><p className="text-[26px] text-white/55">{b}</p></div>)}
+          {NOISES.slice(0, 3).map(([a, b]) => <div key={a} className="py-4 border-b border-white/10"><p className="text-[32px] font-medium">{a}</p><p className="text-[26px] text-white/55">{b}</p></div>)}
           <button className="mt-8 w-full py-7 rounded-[28px] text-[32px] border" style={{ borderColor: accent, color: accent }} onClick={() => { onCrew(['Quiet check-in']); flash('A crew member will come by quietly'); }}>{t('talkCrew')}</button></>) })}
 
         {st.panel === 'daily' && S({ title: t('daily'), icon: 'heart', children: (
@@ -274,16 +271,16 @@ export function PlusLayer({ st, set, t, accent, cue, flash, eta, onAsk, onCrew, 
 
         {st.panel === 'crew' && S({ title: t('crew'), icon: 'bell', children: (<>
           <p className="text-[28px] text-white/50 mb-6">{t('crewHint')}</p>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 gap-5">
             {CREW.map((k) => { const on = sel.includes(t(k)); return (
-              <button key={k} onClick={() => { cue('tick'); setSel((s) => (on ? s.filter((x) => x !== t(k)) : [...s, t(k)])); }} className="py-8 px-5 rounded-[28px] text-[30px] border leading-tight" style={{ borderColor: on ? accent : 'rgba(255,255,255,.12)', background: on ? 'rgba(255,255,255,.1)' : 'transparent' }}>{t(k)}</button>); })}
-            <button onClick={() => { cue('tick'); setDrinkOpen((x) => !x); }} className="py-8 px-5 rounded-[28px] text-[30px] border" style={{ borderColor: accent, color: accent }}>{t('drink')} ›</button>
+              <button key={k} onClick={() => { cue('tick'); setSel((s) => (on ? s.filter((x) => x !== t(k)) : [...s, t(k)])); }} className="py-9 px-6 rounded-[32px] text-[36px] border leading-tight" style={{ borderColor: on ? accent : 'rgba(255,255,255,.12)', background: on ? 'rgba(255,255,255,.1)' : 'transparent' }}>{t(k)}</button>); })}
+            <button onClick={() => { cue('tick'); setDrinkOpen((x) => !x); }} className="py-9 px-6 rounded-[32px] text-[36px] border" style={{ borderColor: accent, color: accent }}>{t('drink')} ›</button>
           </div>
           <AnimatePresence>{drinkOpen && (
-            <motion.div className="grid grid-cols-3 gap-4 mt-5" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+            <motion.div className="grid grid-cols-2 gap-5 mt-5" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
               {DRINKS.map((d) => { const n = sel.filter((x) => x === d).length; return (
                 <button key={d} onClick={() => { cue('tick'); setSel((s) => [...s, d]); }} onContextMenu={(e) => { e.preventDefault(); setSel((s) => { const i = s.indexOf(d); return i < 0 ? s : [...s.slice(0, i), ...s.slice(i + 1)]; }); }}
-                  className="py-6 rounded-[28px] text-[28px] bg-white/5 border border-white/10">{d}{n ? <b style={{ color: accent }}> ×{n}</b> : ''}</button>); })}
+                  className="py-8 rounded-[32px] text-[36px] bg-white/5 border border-white/10">{d}{n ? <b style={{ color: accent }}> ×{n}</b> : ''}</button>); })}
             </motion.div>)}</AnimatePresence>
           <button disabled={!sel.length} className="mt-8 w-full py-8 rounded-[32px] text-[38px] font-semibold text-black disabled:opacity-30" style={{ background: accent }}
             onClick={() => { cue('call'); onCrew(sel); close(); }}>{t('crewSend')}{sel.length ? ` · ${sel.length}` : ''}</button></>) })}
@@ -301,8 +298,8 @@ export function PlusLayer({ st, set, t, accent, cue, flash, eta, onAsk, onCrew, 
             </motion.div>) : null}</AnimatePresence>
           <p className="text-[24px] uppercase tracking-[.22em] text-white/40 mt-10 mb-4">{t('try')}</p>
           <div className="flex flex-wrap gap-3">
-            {SUGGEST.filter((s) => !q || s.toLowerCase().includes(q.toLowerCase().slice(0, 3))).slice(0, 12).map((s) => (
-              <button key={s} onClick={() => submit(s)} className="px-7 py-4 rounded-full text-[28px] bg-white/6 border border-white/12">{s}</button>))}
+            {SUGGEST.filter((s) => !q || s.toLowerCase().includes(q.toLowerCase().slice(0, 3))).slice(0, 6).map((s) => (
+              <button key={s} onClick={() => submit(s)} className="px-9 py-6 rounded-full text-[34px] bg-white/6 border border-white/12">{s}</button>))}
           </div></>) })}
       </AnimatePresence>
     </>

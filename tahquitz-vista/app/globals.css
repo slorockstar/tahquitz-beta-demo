@@ -24,3 +24,15 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Meridian First · Enhanced: readable type scale for a small handset and older travellers.
+   Nothing below 28px on the 1286px board; uppercase labels get calmer letter-spacing. */
+.first-big :is(.text-\[18px\], .text-\[20px\], .text-\[22px\], .text-\[24px\]) { font-size: 28px !important; }
+.first-big :is(.text-\[26px\], .text-\[28px\]) { font-size: 32px !important; }
+.first-big :is(.text-\[30px\], .text-\[32px\]) { font-size: 36px !important; }
+.first-big :is(.text-\[34px\], .text-\[36px\]) { font-size: 40px !important; }
+.first-big :is(.tracking-\[\.25em\], .tracking-\[\.22em\], .tracking-\[\.3em\], .tracking-\[\.2em\], .tracking-\[\.18em\]) { letter-spacing: .08em !important; }
+.first-big .first-hide { display: none !important; }
+.first-big.first-larger :is(.text-\[18px\], .text-\[20px\], .text-\[22px\], .text-\[24px\]) { font-size: 32px !important; }
+.first-big.first-larger :is(.text-\[26px\], .text-\[28px\], .text-\[30px\], .text-\[32px\]) { font-size: 38px !important; }
+.first-big.first-larger :is(.text-\[34px\], .text-\[36px\], .text-\[38px\], .text-\[40px\]) { font-size: 46px !important; }
