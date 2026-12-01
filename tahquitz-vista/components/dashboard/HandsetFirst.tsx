@@ -102,7 +102,9 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   const [call, setCall] = useState(false);
   const [light, setLight] = useState(0);
   const [seat, setSeat] = useState<Seat>(SEAT_PRESETS.Upright);
-  const [part, setPart] = useState<keyof Seat>('back');
+  const [parts, setParts] = useState<(keyof Seat)[]>(['back']);
+  const part = parts[0];
+  const togglePart = (k: keyof Seat) => { cue('tick'); setParts((p) => (p.includes(k) ? (p.length > 1 ? p.filter((x) => x !== k) : p) : [...p, k])); };
   const [monitor, setMonitor] = useState<'movie' | 'map'>('movie');
   const [poi, setPoi] = useState(-1);
   const [peek, setPeek] = useState<{ key: number; sel: number } | null>(null);
@@ -159,7 +161,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
     bumpIdle();
     setRingAngle((a) => a + d * 15);
     if (mode === 'seat') {
-      setSeat((s) => { const v = clamp(s[part] + d * 5, 0, 100); if (v === s[part]) cue('boundary'); else cue('detent'); return { ...s, [part]: v }; });
+      setSeat((s) => { const n = { ...s }; let moved = false; for (const k of parts) { const v = clamp(s[k] + d * 5, 0, 100); if (v !== s[k]) moved = true; n[k] = v; } cue(moved ? 'detent' : 'boundary'); return n; });
     } else if (mode === 'light') {
       setLight((l) => { const v = clamp(l + d * 5, 0, 100); cue(v === l ? 'boundary' : 'detent'); return v; });
     } else if (mode === 'map') {
@@ -242,7 +244,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
       if (it.duration <= 1) { flash(`${it.title} · opening on your screen`); return; }
       setPlaying(it); setPos(0); setIsPlaying(true); flash('Playing on your screen'); go('home');
     } else if (mode === 'light') setLight((l) => (l ? 0 : 70));
-    else if (mode === 'seat') { const order: (keyof Seat)[] = ['head', 'back', 'legs', 'feet']; setPart((p) => order[(order.indexOf(p) + 1) % 4]); }
+    else if (mode === 'seat') { setParts((p) => (p.length < 4 ? ['head', 'back', 'legs', 'feet'] : ['back'])); }
     else if (mode === 'map') { setPoi(-1); flash('Following your flight'); }
     else setIsPlaying((x) => !x);
   };
@@ -329,29 +331,36 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
 
   /* ---------- seat silhouette geometry ---------- */
   const seatSvg = () => {
-    const hip = { x: 560, y: 600 }, pan = 260;
+    const hip = { x: 540, y: 430 }, pan = 260;
     const ba = (10 + seat.back * 0.8) * (Math.PI / 180); // from vertical, leaning back (left)
-    const backEnd = { x: hip.x - 380 * Math.sin(ba), y: hip.y - 380 * Math.cos(ba) };
+    const backEnd = { x: hip.x - 330 * Math.sin(ba), y: hip.y - 330 * Math.cos(ba) };
     const ha = ba + (seat.head - 30) * 0.004;
-    const headEnd = { x: backEnd.x - 120 * Math.sin(ha), y: backEnd.y - 120 * Math.cos(ha) };
+    const headEnd = { x: backEnd.x - 100 * Math.sin(ha), y: backEnd.y - 100 * Math.cos(ha) };
     const knee = { x: hip.x + pan, y: hip.y };
     const la = (seat.legs * 0.9) * (Math.PI / 180); // from straight down → forward
-    const legEnd = { x: knee.x + 260 * Math.sin(la), y: knee.y + 260 * Math.cos(la) };
-    const footEnd = { x: legEnd.x + (60 + seat.feet * 1.6) * Math.sin(la), y: legEnd.y + (60 + seat.feet * 1.6) * Math.cos(la) };
-    const seg = (k: keyof Seat | 'pan', a: { x: number; y: number }, b: { x: number; y: number }, w: number) => (
-      <motion.line key={k} initial={false} animate={{ x1: a.x, y1: a.y, x2: b.x, y2: b.y }} transition={{ type: 'spring', stiffness: 120, damping: 18 }}
-        stroke={k === part ? accent : 'rgba(255,255,255,.55)'} strokeWidth={w} strokeLinecap="round"
-        style={{ filter: k === part ? `drop-shadow(0 0 18px ${accent})` : 'none' }} />
-    );
+    const legEnd = { x: knee.x + 190 * Math.sin(la), y: knee.y + 190 * Math.cos(la) };
+    const footEnd = { x: legEnd.x + (40 + seat.feet * 1.3) * Math.sin(la), y: legEnd.y + (40 + seat.feet * 1.3) * Math.cos(la) };
+    const seg = (k: keyof Seat | 'pan', a: { x: number; y: number }, b: { x: number; y: number }, w: number) => {
+      const on = k !== 'pan' && parts.includes(k);
+      const tr = { type: 'spring' as const, stiffness: 120, damping: 18 };
+      return (
+        <g key={k} style={{ cursor: k === 'pan' ? 'default' : 'pointer' }} onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (k !== 'pan') togglePart(k); }}>
+          <motion.line initial={false} animate={{ x1: a.x, y1: a.y, x2: b.x, y2: b.y }} transition={tr}
+            stroke={on ? accent : 'rgba(255,255,255,.5)'} strokeWidth={w} strokeLinecap="round" style={{ filter: on ? `drop-shadow(0 0 18px ${accent})` : 'none', transition: 'stroke .3s' }} />
+          {/* generous invisible touch target */}
+          {k !== 'pan' && <motion.line initial={false} animate={{ x1: a.x, y1: a.y, x2: b.x, y2: b.y }} transition={tr} stroke="transparent" strokeWidth={130} strokeLinecap="round" />}
+        </g>
+      );
+    };
     return (
-      <svg viewBox="0 0 1186 760" className="w-full" style={{ height: 760 }}>
-        <line x1="80" y1="720" x2="1106" y2="720" stroke="rgba(255,255,255,.12)" strokeWidth="4" strokeDasharray="8 14" />
+      <svg viewBox="0 -80 1186 800" className="w-full" style={{ height: 500 }}>
+        <line x1="80" y1="700" x2="1106" y2="700" stroke="rgba(255,255,255,.12)" strokeWidth="4" strokeDasharray="8 14" />
+        <line x1={hip.x + 130} y1={hip.y + 30} x2={hip.x + 130} y2="700" stroke="rgba(255,255,255,.18)" strokeWidth="18" strokeLinecap="round" />
+        {seg('pan', hip, knee, 70)}
         {seg('back', hip, backEnd, 64)}
         {seg('head', backEnd, headEnd, 70)}
-        {seg('pan', hip, knee, 70)}
         {seg('legs', knee, legEnd, 56)}
         {seg('feet', legEnd, footEnd, 44)}
-        <line x1={hip.x + 130} y1={hip.y + 30} x2={hip.x + 130} y2="720" stroke="rgba(255,255,255,.2)" strokeWidth="18" strokeLinecap="round" />
       </svg>
     );
   };
@@ -484,13 +493,20 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
               </div>
             ) : mode === 'seat' ? (
               <div className="absolute inset-0 px-14 pt-10">
-                <p className="text-[28px] tracking-[.25em] uppercase" style={{ color: accent }}>Seat · {part}</p>
-                <p className="text-[64px] font-semibold">{Math.round(seat[part])}%</p>
+                <div className="flex items-end justify-between">
+                  <div>
+                    <p className="text-[26px] tracking-[.25em] uppercase" style={{ color: accent }}>Seat · {parts.length === 4 ? 'All' : parts.join(' + ')}</p>
+                    <p className="text-[22px] text-white/45 mt-1">Tap parts to combine · turn the ring to move them together</p>
+                  </div>
+                </div>
                 <div className="-mx-14">{seatSvg()}</div>
-                <div className="flex gap-4 -mt-6">
+                <div className="flex gap-4">
                   {(['head', 'back', 'legs', 'feet'] as (keyof Seat)[]).map((k) => (
-                    <button key={k} onPointerDown={(e) => e.stopPropagation()} onClick={() => { cue('tick'); setPart(k); }}
-                      className="flex-1 py-6 rounded-[28px] text-[30px] capitalize border" style={{ borderColor: part === k ? accent : 'rgba(255,255,255,.12)', background: part === k ? 'rgba(255,255,255,.1)' : 'transparent' }}>{k}</button>
+                    <button key={k} onPointerDown={(e) => e.stopPropagation()} onClick={() => togglePart(k)}
+                      className="flex-1 py-5 rounded-[28px] border flex flex-col items-center leading-tight transition-colors" style={{ borderColor: parts.includes(k) ? accent : 'rgba(255,255,255,.12)', background: parts.includes(k) ? 'rgba(255,255,255,.1)' : 'transparent' }}>
+                      <span className="text-[28px] capitalize">{k}</span>
+                      <span className="text-[30px] font-semibold tabular-nums" style={{ color: parts.includes(k) ? accent : 'rgba(255,255,255,.55)' }}>{Math.round(seat[k])}%</span>
+                    </button>
                   ))}
                 </div>
                 <div className="flex gap-4 mt-5">
@@ -685,10 +701,10 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
           style={{ left: DIAL.lip - DIAL.rIn + 18, top: DIAL.lip - DIAL.rIn + 18, width: (DIAL.rIn - 18) * 2, height: (DIAL.rIn - 18) * 2,
             background: `radial-gradient(circle at 50% 70%, hsl(${hue} 55% 22%), #050507 75%)`, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1), inset 0 10px 30px rgba(0,0,0,.8)', opacity: ambient ? 0.5 : 1 }}>
           <AnimatePresence mode="wait">
-            <motion.span key={volShow ? 'vol' : mode + isPlaying + light + part + poi + sleep} className="relative flex flex-col items-center" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ duration: 0.2 }}>
+            <motion.span key={volShow ? 'vol' : mode + isPlaying + light + parts.join() + poi + sleep} className="relative flex flex-col items-center" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ duration: 0.2 }}>
               {sleep ? (<><span className="text-[56px] font-semibold">Wake</span><span className="text-[20px] uppercase tracking-widest text-white/55">tap</span></>)
               : volShow ? (<><span className="text-[96px] font-semibold tabular-nums leading-none">{volume}</span><span className="text-[22px] uppercase tracking-widest text-white/60 mt-2">Volume</span></>)
-                : mode === 'seat' ? (<><span className="text-[52px] font-semibold capitalize">{part}</span><span className="text-[20px] uppercase tracking-widest text-white/55">tap to switch</span></>)
+                : mode === 'seat' ? (<><span className="text-[44px] font-semibold capitalize text-center leading-tight px-6">{parts.length === 4 ? 'All' : parts.length > 1 ? `${parts.length} parts` : part}</span><span className="text-[20px] uppercase tracking-widest text-white/55">{parts.length < 4 ? 'tap: all' : 'tap: back only'}</span></>)
                   : mode === 'light' ? (<><span className="text-[76px] font-semibold tabular-nums">{light}%</span><span className="text-[20px] uppercase tracking-widest text-white/55">{light ? 'tap off' : 'tap on'}</span></>)
                     : mode === 'map' ? (<><MIcon name="plane" size={80} /><span className="text-[20px] uppercase tracking-widest text-white/55 mt-2">{poi >= 0 ? 'tap to follow' : 'turn to explore'}</span></>)
                       : mode === 'watch' || mode === 'listen' ? (<><MIcon name="play" size={96} /><span className="text-[20px] uppercase tracking-widest text-white/55 mt-2">Play</span></>)
