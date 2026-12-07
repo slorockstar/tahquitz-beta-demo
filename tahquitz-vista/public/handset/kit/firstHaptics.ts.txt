@@ -20,7 +20,14 @@ export const HAPTICS: Record<Cue, { lra: { freqHz: number; ms: number; amp: numb
 let ctx: AudioContext | null = null;
 function getCtx() {
   ctx = ctx || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-  if (ctx.state !== 'running') ctx.resume().catch(() => { /* needs gesture */ });
+  if (ctx.state === 'closed') ctx = null;
+  else if (ctx.state !== 'running') {
+    // Safari can leave a context 'suspended'/'interrupted' forever; resume, and if that fails make a fresh one.
+    const old = ctx;
+    old.resume().catch(() => { /* */ });
+    setTimeout(() => { if (old.state !== 'running' && ctx === old) { old.close().catch(() => { /* */ }); ctx = null; } }, 150);
+  }
+  ctx = ctx || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
   return ctx;
 }
 // Browsers keep audio suspended until a real tap/key; wheel/scroll doesn't count.
