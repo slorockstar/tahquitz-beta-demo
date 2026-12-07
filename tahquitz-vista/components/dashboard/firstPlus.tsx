@@ -6,13 +6,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { MIcon, type IconName } from './firstIcons';
 import { LANGS, DAILY, MANTRAS, dayIndex, isRtl, type Lang } from './firstI18n';
 import { SUGGEST } from './firstCommand';
+import { MENU } from './firstLibrary';
 
-export type Panel = null | 'hub' | 'wellness' | 'calm' | 'daily' | 'arrival' | 'a11y' | 'lang' | 'crew' | 'ask' | 'together' | 'settings';
+export type Panel = null | 'hub' | 'wellness' | 'calm' | 'daily' | 'arrival' | 'a11y' | 'lang' | 'crew' | 'ask' | 'together' | 'settings' | 'dine';
 export type PlusState = {
   lang: Lang; kids: boolean; dnd: boolean; quiet: boolean; large: boolean; contrast: boolean; motion: boolean; speak: boolean;
-  together: boolean; panel: Panel; crew: { items: string[]; stage: 0 | 1 | 2 } | null; nudge: boolean; spa: string | null;
+  together: boolean; panel: Panel; crew: { items: string[]; stage: 0 | 1 | 2 } | null; nudge: boolean; spa: string | null; wake: boolean;
 };
-export const PLUS0: PlusState = { lang: 'en', kids: false, dnd: false, quiet: true, large: false, contrast: false, motion: false, speak: false, together: false, panel: null, crew: null, nudge: false, spa: null };
+export const PLUS0: PlusState = { lang: 'en', kids: false, dnd: false, quiet: true, large: false, contrast: false, motion: false, speak: false, together: false, panel: null, crew: null, nudge: false, spa: null, wake: false };
 
 const STAGE = { x: 50, y: 230, w: 1186, h: 1100, r: 56 };
 
@@ -121,6 +122,7 @@ export function PlusLayer({ st, set, t, accent, cue, flash, eta, onAsk, onCrew, 
   const [sel, setSel] = useState<string[]>([]); const [drinkOpen, setDrinkOpen] = useState(false);
   const [q, setQ] = useState(''); const [res, setRes] = useState<{ lines: string[]; undo?: () => void } | null>(null); const [listening, setListening] = useState(false);
   const [phase, setPhase] = useState(0);
+  const [course, setCourse] = useState<'Dinner' | 'Drinks' | 'Snacks'>('Dinner'); const [ordered, setOrdered] = useState<string[]>([]);
   const card = DAILY[dayIndex(DAILY.length)], mantra = MANTRAS[dayIndex(MANTRAS.length)];
 
   // crew status: received → on the way → done
@@ -186,6 +188,9 @@ export function PlusLayer({ st, set, t, accent, cue, flash, eta, onAsk, onCrew, 
       <AnimatePresence>
         {st.panel === 'hub' && S({ title: t('hub'), icon: 'grid', children: (
           <div className="grid grid-cols-2 gap-6">
+            <button onClick={() => { setCourse('Dinner'); set({ panel: 'dine' }); }} className="col-span-2 rounded-[40px] p-9 text-start flex items-center gap-8 border border-white/10" style={{ background: `linear-gradient(120deg, ${accent}33, rgba(255,255,255,.04))` }}>
+              <span className="text-[80px]">🍽</span><span className="flex-1"><span className="block text-[48px] font-semibold">Dine</span><span className="block text-[30px] text-white/60">Dinner · drinks · snacks to your seat</span></span><span className="text-[50px] text-white/50">›</span>
+            </button>
             <Tile icon="leaf" label={t('wellness')} sub={t('calm')} accent={accent} onClick={() => set({ panel: 'wellness' })} />
             <Tile icon="heart" label={t('daily')} accent={accent} onClick={() => set({ panel: 'daily' })} />
             <Tile icon="users" label={t('shared')} on={st.together} accent={accent} onClick={() => set({ panel: 'together' })} />
@@ -201,6 +206,7 @@ export function PlusLayer({ st, set, t, accent, cue, flash, eta, onAsk, onCrew, 
           <Row label={t('quiet')} on={st.quiet} accent={accent} onClick={() => set({ quiet: !st.quiet })} />
           <Row label={t('motion')} on={st.motion} accent={accent} onClick={() => set({ motion: !st.motion })} />
           <Row label={t('speak')} on={st.speak} accent={accent} onClick={() => set({ speak: !st.speak })} />
+          <Row label="Wake me 1 h before landing" on={st.wake} accent={accent} onClick={() => { set({ wake: !st.wake }); if (!st.wake) flash('Wake-up set · demo rings in 12 s'); }} />
           <button onClick={() => set({ panel: 'lang' })} className="w-full flex items-center justify-between py-8 text-[40px]"><span>{t('language')}</span><span className="text-white/60">{LANGS.find((l) => l.id === st.lang)?.name} ›</span></button></>) })}
 
         {st.panel === 'wellness' && S({ title: t('wellness'), icon: 'leaf', children: (<>
@@ -274,7 +280,7 @@ export function PlusLayer({ st, set, t, accent, cue, flash, eta, onAsk, onCrew, 
           <div className="grid grid-cols-2 gap-5">
             {CREW.map((k) => { const on = sel.includes(t(k)); return (
               <button key={k} onClick={() => { cue('tick'); setSel((s) => (on ? s.filter((x) => x !== t(k)) : [...s, t(k)])); }} className="py-9 px-6 rounded-[32px] text-[36px] border leading-tight" style={{ borderColor: on ? accent : 'rgba(255,255,255,.12)', background: on ? 'rgba(255,255,255,.1)' : 'transparent' }}>{t(k)}</button>); })}
-            <button onClick={() => { cue('tick'); setDrinkOpen((x) => !x); }} className="py-9 px-6 rounded-[32px] text-[36px] border" style={{ borderColor: accent, color: accent }}>{t('drink')} ›</button>
+            <button onClick={() => { cue('tick'); setCourse('Drinks'); set({ panel: 'dine' }); }} className="py-9 px-6 rounded-[32px] text-[36px] border" style={{ borderColor: accent, color: accent }}>{t('drink')} ›</button>
           </div>
           <AnimatePresence>{drinkOpen && (
             <motion.div className="grid grid-cols-2 gap-5 mt-5" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
@@ -284,6 +290,18 @@ export function PlusLayer({ st, set, t, accent, cue, flash, eta, onAsk, onCrew, 
             </motion.div>)}</AnimatePresence>
           <button disabled={!sel.length} className="mt-8 w-full py-8 rounded-[32px] text-[38px] font-semibold text-black disabled:opacity-30" style={{ background: accent }}
             onClick={() => { cue('call'); onCrew(sel); close(); }}>{t('crewSend')}{sel.length ? ` · ${sel.length}` : ''}</button></>) })}
+
+        {st.panel === 'dine' && S({ title: 'Dine', icon: 'bell', children: (<>
+          <div className="flex gap-4 mb-6">
+            {(['Dinner', 'Drinks', 'Snacks'] as const).map((c) => <button key={c} onClick={() => { cue('tick'); setCourse(c); }} className="flex-1 py-6 rounded-full text-[34px]" style={{ background: course === c ? '#fff' : 'rgba(255,255,255,.08)', color: course === c ? '#000' : '#fff' }}>{c}</button>)}
+          </div>
+          {MENU.filter((d) => d.course === course).map((d) => { const n = ordered.filter((x) => x === d.name).length; return (
+            <div key={d.id} className="flex items-center gap-6 py-6 border-b border-white/10">
+              <div className="flex-1 min-w-0"><p className="text-[38px] font-semibold">{d.name}{d.tags && <span className="ms-4 text-[24px] px-3 py-1 rounded-full border border-white/25 text-white/60 align-middle">{d.tags}</span>}</p><p className="text-[30px] text-white/55">{d.desc}</p></div>
+              <button onClick={() => { cue('tick'); setOrdered((o) => [...o, d.name]); }} className="px-9 py-5 rounded-full text-[32px] border" style={{ borderColor: n ? accent : 'rgba(255,255,255,.2)', color: n ? accent : '#fff' }}>{n ? `Added ×${n}` : 'Add'}</button>
+            </div>); })}
+          <button disabled={!ordered.length} className="mt-8 w-full py-8 rounded-[32px] text-[38px] font-semibold text-black disabled:opacity-30" style={{ background: accent }}
+            onClick={() => { cue('call'); onCrew(ordered); setOrdered([]); close(); }}>Order to my seat{ordered.length ? ` · ${ordered.length}` : ''}</button></>) })}
 
         {st.panel === 'ask' && S({ title: t('ask'), icon: 'sparkle', children: (<>
           <form onSubmit={(e) => { e.preventDefault(); submit(q); }} className="flex gap-4">

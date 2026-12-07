@@ -6,7 +6,9 @@ import type { Theme, Library, Item } from './HandsetCompact';
 import { playCue, type Cue } from './firstHaptics';
 import { MIcon, type IconName } from './firstIcons';
 import Globe, { POIS } from './firstGlobe';
-import { PlusLayer, CraneFooter, useSpa, PLUS0, type PlusState } from './firstPlus';
+import { PlusLayer, useSpa, PLUS0, type PlusState } from './firstPlus';
+import { WatchBrowse, MusicBrowse, Standby, WakeAlarm, SCENES, useFavs, useScroller } from './firstBrowse';
+import { fmtMins } from './firstLibrary';
 import { tr, isRtl, MANTRAS, dayIndex, type Lang } from './firstI18n';
 import { parse } from './firstCommand';
 
@@ -146,6 +148,10 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   const [ringAngle, setRingAngle] = useState(0);
   const [flight, setFlight] = useState(0.46);
   const board = useRef<HTMLDivElement>(null);
+  const browseRef = useRef<HTMLDivElement | null>(null); const scrollBrowse = useScroller(browseRef);
+  const { favs, toggle: toggleFav } = useFavs();
+  const [scene, setScene] = useState<string | null>(null); const [matchArt, setMatchArt] = useState(true);
+  const [alarm, setAlarm] = useState(false);
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const quietOn = plus && ps.quiet && (sleep || (mood === 'auto' ? autoMood() : mood) === 'night');
@@ -165,7 +171,11 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   const flash = (t: string) => { setToast({ t, n: Date.now() }); if (plus && ps.speak && typeof speechSynthesis !== 'undefined') { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(t)); } };
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(null), 1800); return () => clearTimeout(id); }, [toast]);
   useEffect(() => { if (!volShow) return; const id = setTimeout(() => setVolShow(0), 1400); return () => clearTimeout(id); }, [volShow]);
-  useEffect(() => { try { const q = new URLSearchParams(window.location.search); const pn = q.get('panel'); if (pn) setPs({ panel: pn as PlusState['panel'] }); if (q.has('capture')) return; if (!localStorage.getItem(LS_TOUR)) { const id = setTimeout(() => setTour(0), 900); return () => clearTimeout(id); } } catch { /* private mode */ } }, [setPs]);
+  useEffect(() => { try { const q = new URLSearchParams(window.location.search); const pn = q.get('panel'); if (pn) setPs({ panel: pn as PlusState['panel'] }); const md = q.get('mode'); if (md) setMode(md as Mode); if (q.has('standby')) setAmbient(true); if (q.has('capture')) return; if (!localStorage.getItem(LS_TOUR)) { const id = setTimeout(() => setTour(0), 900); return () => clearTimeout(id); } } catch { /* private mode */ } }, [setPs]);
+
+  useEffect(() => { if (!plus || !ps.wake) return; const id = setTimeout(() => { setAlarm(true); cue('call'); setTimeout(() => cue('call'), 2200); }, 12000); return () => clearTimeout(id); }, [plus, ps.wake]); // eslint-disable-line react-hooks/exhaustive-deps
+  const podHue = matchArt ? playing.hue : (SCENES.find((x) => x.id === scene)?.hue ?? 40);
+  const podOn = plus && (scene !== null || light > 0);
 
   /** returns true if this interaction only woke the screen */
   const wake = () => { bumpIdle(); if (ambient) { setAmbient(false); cue('wake'); if (plus) setCrane(Date.now()); return true; } return false; };
@@ -193,6 +203,8 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
       setLight((l) => { const v = clamp(l + d * 5, 0, 100); cue(v === l ? 'boundary' : 'detent'); return v; });
     } else if (mode === 'map') {
       setPoi((p) => { const v = clamp(p + d, -1, POIS.length - 1); cue(v === p ? 'boundary' : 'detent'); return v; });
+    } else if (plus && (mode === 'watch' || mode === 'listen')) {
+      cue(scrollBrowse(d > 0 ? 1 : -1) ? 'detent' : 'boundary');
     } else if ((mode === 'watch' || mode === 'listen') && carouselList.length) {
       setCarousel((c) => { const v = clamp(c + d, 0, carouselList.length - 1); cue(v === c ? 'boundary' : 'detent'); return v; });
     } else {
@@ -266,6 +278,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
     if (sleep) { exitSleep(); return; }
     if (wake()) return;
     cue('select');
+    if (plus && (mode === 'watch' || mode === 'listen')) { setIsPlaying((x) => !x); return; }
     if (mode === 'watch' || mode === 'listen') {
       const it = carouselList[carousel]; if (!it) return cue('error');
       if (it.duration <= 1) { flash(`${it.title} · opening on your screen`); return; }
@@ -542,6 +555,12 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
                   </div>
                 </div>
               </div>
+            ) : plus && mode === 'watch' ? (
+              <WatchBrowse accent={accent} cue={cue} flash={flash} playingTitle={playing.title} kidsOnly={kidsOn} favs={favs} toggleFav={toggleFav} scrollRef={browseRef}
+                onPlay={(f) => { cue('select'); setPlaying({ kind: f.kind, title: f.title, sub: `${f.genre} · ${fmtMins(f.mins)} · ${f.rating}`, art: f.art, hue: f.hue, duration: f.mins * 60, chapters: [] }); setPos(0); setIsPlaying(true); flash(`${f.title} · on your seat screen`); go('home'); }} />
+            ) : plus && mode === 'listen' ? (
+              <MusicBrowse accent={accent} cue={cue} flash={flash} nowTitle={playing.title} favs={favs} toggleFav={toggleFav} scrollRef={browseRef}
+                onPlay={(a, tk) => { cue('select'); setPlaying({ kind: 'Music', title: tk.title, sub: `${a.artist} · ${a.title}`, art: a.art, hue: a.hue, duration: tk.secs, chapters: [] }); setPos(0); setIsPlaying(true); flash(`Playing ${tk.title}`); }} />
             ) : mode === 'watch' || mode === 'listen' ? (
               <div className="absolute inset-0">
                 {mode === 'watch' && (
@@ -597,6 +616,27 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
                   ))}
                   <button id="first-sleep" onPointerDown={(e) => e.stopPropagation()} onClick={enterSleep}
                     className="flex-1 py-6 rounded-[28px] text-[28px] border" style={{ borderColor: accent, color: accent }}>Sleep</button>
+                </div>
+              </div>
+            ) : plus && mode === 'light' ? (
+              <div className="absolute inset-0 px-12 pt-10" onPointerDown={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between">
+                  <div><p className="text-[28px] uppercase tracking-[.22em]" style={{ color: `hsl(${podHue} 80% 70%)` }}>Pod lighting</p><p className="text-[80px] font-semibold tabular-nums leading-tight">{light}%</p></div>
+                  <button onClick={() => { cue('tick'); setMatchArt((x) => !x); }} className="flex items-center gap-5 px-8 py-5 rounded-full text-[30px] border" style={{ borderColor: matchArt ? accent : 'rgba(255,255,255,.15)' }}>
+                    <span className="w-[26px] h-[26px] rounded-full" style={{ background: matchArt ? `hsl(${playing.hue} 80% 60%)` : 'rgba(255,255,255,.2)', boxShadow: matchArt ? `0 0 20px hsl(${playing.hue} 80% 60%)` : 'none' }} />Match what&apos;s playing
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-5 mt-8">
+                  {SCENES.map((sc) => { const on = scene === sc.id; return (
+                    <button key={sc.id} onClick={() => { cue('select'); setScene(on ? null : sc.id); setLight(on ? 0 : sc.level); if (!on) setMatchArt(false); }}
+                      className="rounded-[32px] h-[230px] p-7 flex flex-col justify-end text-left border" style={{ borderColor: on ? `hsl(${sc.hue} 80% 65%)` : 'rgba(255,255,255,.1)', background: `radial-gradient(circle at 30% 20%, hsl(${sc.hue} 75% 50% / ${on ? 0.6 : 0.3}), transparent 75%), rgba(255,255,255,.03)` }}>
+                      <span className="text-[40px] font-semibold">{sc.label}</span><span className="text-[26px] text-white/55">{sc.level}%</span>
+                    </button>); })}
+                </div>
+                <div className="flex gap-4 mt-6">
+                  {[['Off', 0], ['Dim', 25], ['Read', 70], ['Bright', 100]].map(([l, v]) => (
+                    <button key={l} onClick={() => { cue('select'); setLight(v as number); if (!v) setScene(null); }} className="flex-1 py-6 rounded-[28px] text-[32px] border" style={{ borderColor: light === v ? accent : 'rgba(255,255,255,.12)' }}>{l}</button>
+                  ))}
                 </div>
               </div>
             ) : mode === 'light' ? (
@@ -692,7 +732,12 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
       </svg>
 
       {/* ---------- DIAL: one glass donut, 6 key segments ---------- */}
-      {plus && <CraneFooter color={accent} replay={crane} still={sleep || ps.motion} />}
+      {plus && (<>
+        {/* the whole handset is a screen: glow behind the dial follows what's playing / the pod light */}
+        <motion.div className="absolute rounded-full pointer-events-none" style={{ left: DIAL.cx - 640, top: DIAL.cy - 640, width: 1280, height: 1280 }}
+          animate={{ background: `radial-gradient(circle, hsl(${podOn ? podHue : hue} 70% 45% / ${podOn ? 0.18 + light / 400 : 0.14}), transparent 68%)` }} transition={{ duration: 1.5 }} />
+        <AnimatePresence>{podOn && <motion.div key="pod" className="absolute inset-0 pointer-events-none" style={{ borderRadius: BOARD.r }} initial={{ opacity: 0 }} animate={{ opacity: 1, boxShadow: `inset 0 0 ${120 + light}px hsl(${podHue} 85% 55% / ${0.15 + light / 300})` }} exit={{ opacity: 0 }} transition={{ duration: 1.5 }} />}</AnimatePresence>
+      </>)}
       <div className="absolute" style={{ left: DIAL.cx - DIAL.lip, top: DIAL.cy - DIAL.lip, width: DIAL.lip * 2, height: DIAL.lip * 2, opacity: sleep ? 0.4 : 1, transition: 'opacity 1.2s' }}>
         <svg id="first-donut" className="absolute inset-0 touch-none" viewBox={`0 0 ${DIAL.lip * 2} ${DIAL.lip * 2}`}
           onPointerDown={onDonutDown} onPointerMove={onDonutMove} onPointerUp={onDonutUp} onPointerCancel={() => { ringDrag.current = null; setDragAngle(null); }}
@@ -906,6 +951,15 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
           </div>
         );
       })()}
+
+      {/* ---------- ENHANCED: standby night-light + wake alarm ---------- */}
+      <AnimatePresence>{plus && ambient && !sleep && !alarm && tour < 0 && (
+        <Standby night={quietOn || (mood === 'auto' ? autoMood() : mood) === 'night'} eta={eta} arrival={new Date(Date.now() + (1 - flight) * 10.5 * 3600e3).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} onWake={() => { wake(); }} />)}
+      </AnimatePresence>
+      <AnimatePresence>{alarm && (
+        <WakeAlarm accent={accent} onUp={() => { cue('wake'); setAlarm(false); setAmbient(false); if (sleep) exitSleep(); setScene('wake'); setLight(55); setMatchArt(false); setPs({ wake: false }); flash('Good morning · lights up'); }}
+          onSnooze={() => { cue('tick'); setAlarm(false); flash('Snoozed · 10 minutes'); }} />)}
+      </AnimatePresence>
 
       {/* 6-bit dither: breaks gradient banding on low-depth panels */}
       {dither && <div className="absolute inset-0 pointer-events-none" style={{ backgroundImage: NOISE, opacity: 0.06, mixBlendMode: 'overlay' }} />}
