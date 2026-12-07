@@ -91,7 +91,7 @@ export function WatchBrowse({ accent, cue, flash, playingTitle, kidsOnly, favs, 
             style={{ background: filter === c ? '#fff' : 'rgba(255,255,255,.08)', color: filter === c ? '#000' : 'rgba(255,255,255,.8)' }}>{c}</button>
         ))}
       </div>
-      <div ref={scrollRef} className="absolute inset-0 overflow-y-auto pt-[140px] pb-10" style={{ scrollbarWidth: 'none', touchAction: 'pan-y', scrollBehavior: 'smooth' }} onPointerDown={stop}>
+      <div ref={scrollRef} className="absolute inset-0 overflow-y-auto pt-[140px] pb-[200px]" style={{ scrollbarWidth: 'none', touchAction: 'pan-y', scrollBehavior: 'smooth' }} onPointerDown={stop}>
         {filter === 'All' ? (<>
           {now && (
             <section className="mb-10 px-12">
@@ -206,7 +206,7 @@ export function MusicBrowse({ accent, cue, flash, nowTitle, favs, toggleFav, onP
 
   return (
     <div className="absolute inset-0">
-      <div ref={scrollRef} className="absolute inset-0 overflow-y-auto pt-10 pb-10" style={{ scrollbarWidth: 'none', touchAction: 'pan-y', scrollBehavior: 'smooth' }} onPointerDown={stop}>
+      <div ref={scrollRef} className="absolute inset-0 overflow-y-auto pt-10 pb-[200px]" style={{ scrollbarWidth: 'none', touchAction: 'pan-y', scrollBehavior: 'smooth' }} onPointerDown={stop}>
         <p className="text-[34px] font-semibold px-12 mb-4">Playlists for this flight</p>
         <div className="grid grid-cols-3 gap-5 px-12 mb-10">
           {PLAYLISTS.map((p, i) => (
@@ -229,7 +229,7 @@ export function MusicBrowse({ accent, cue, flash, nowTitle, favs, toggleFav, onP
       </div>
 
       <AnimatePresence>{(album || list) && (
-        <motion.div className="absolute inset-0 z-20 overflow-y-auto px-12 pt-10 pb-12" style={{ background: 'rgba(6,8,12,.97)', scrollbarWidth: 'none' }} onPointerDown={stop}
+        <motion.div className="absolute inset-0 z-20 overflow-y-auto px-12 pt-10 pb-[200px]" style={{ background: 'rgba(6,8,12,.97)', scrollbarWidth: 'none' }} onPointerDown={stop}
           initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 60 }} transition={{ type: 'spring', stiffness: 240, damping: 28 }}>
           <button onClick={() => { setAlbum(null); setList(null); }} aria-label="Close" className="absolute right-10 top-10 w-[110px] h-[110px] rounded-full bg-white/10 text-[56px]">×</button>
           <div className="flex gap-10 items-end pr-32">

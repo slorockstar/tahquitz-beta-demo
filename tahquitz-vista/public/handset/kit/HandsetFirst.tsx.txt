@@ -152,6 +152,9 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   const { favs, toggle: toggleFav } = useFavs();
   const [scene, setScene] = useState<string | null>(null); const [matchArt, setMatchArt] = useState(true);
   const [alarm, setAlarm] = useState(false);
+  const [recent, setRecent] = useState<{ watch?: Item; listen?: Item }>({});
+  useEffect(() => { setRecent((r) => ({ ...r, [playing.kind === 'Music' ? 'listen' : 'watch']: playing })); }, [playing]);
+  const isMusic = playing.kind === 'Music';
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const quietOn = plus && ps.quiet && (sleep || (mood === 'auto' ? autoMood() : mood) === 'night');
@@ -478,7 +481,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
           <p className="text-[46px] font-semibold tabular-nums">{clock}</p>
           <button id="first-monitor" onPointerDown={(e) => e.stopPropagation()} onClick={() => { if (!wake()) swap(); }}
             className="mt-1 px-5 py-1 rounded-full text-[22px] tracking-[.12em] uppercase border border-white/15 bg-white/5 truncate" style={{ maxWidth: plus ? 400 : 520 }}>
-            <span className="text-white/45">{plus ? t('seatScreen') : 'Seat screen'} · </span><span>{monitor === 'movie' ? playing.title : 'Flight map'}</span><span className="ml-2" style={{ color: accent }}>⇄</span>
+            <span className="text-white/45">{plus ? t('seatScreen') : 'Seat screen'} · </span><span>{monitor === 'movie' ? (plus && isMusic ? (recent.watch?.title ?? 'Flight map') : playing.title) : 'Flight map'}</span><span className="ml-2" style={{ color: accent }}>⇄</span>
           </button>
         </div>
         <div className="flex gap-5">
@@ -510,7 +513,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
                     <motion.div key={monitor} className="absolute inset-0" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.04 }} transition={{ duration: 0.4 }}>
                       {monitor === 'movie' ? (
                         <>
-                          <div className="absolute right-0 top-0"><Globe width={680} height={480} flight={flight} hue={hue} labels={false} /></div>
+                          {plus && isMusic ? <img src={playing.art} alt="" className="absolute right-12 top-10 rounded-[36px] object-cover" style={{ width: 400, height: 400, boxShadow: '0 30px 60px rgba(0,0,0,.6)' }} /> : <div className="absolute right-0 top-0"><Globe width={680} height={480} flight={flight} hue={hue} labels={false} /></div>}
                           <div className="absolute left-14 top-28">
                             <p className="text-[22px] uppercase tracking-[.2em] text-white/45">Time to London</p>
                             <p className="text-[72px] font-semibold tabular-nums leading-tight">{eta}</p>
@@ -526,7 +529,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
                       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
                       <span className="flex items-center gap-4 text-[56px] font-semibold">{seek.d < 0 ? <><MIcon name="rewind" size={72} />15</> : <>15<MIcon name="forward" size={72} /></>}</span>
                     </motion.div>)}</AnimatePresence>
-                  <p className="absolute left-14 top-10 text-[28px] tracking-[.25em] uppercase" style={{ color: accent }}>{monitor === 'movie' ? 'On your seat screen' : 'Playing here'} · {playing.kind}</p>
+                  <p className="absolute left-14 top-10 text-[28px] tracking-[.25em] uppercase" style={{ color: accent }}>{monitor === 'movie' && !(plus && isMusic) ? 'On your seat screen' : 'Playing here'} · {playing.kind}</p>
                 </div>
                 <div className="absolute left-14 right-14" style={{ top: 380 }}>
                   <p className="text-[72px] font-semibold leading-none truncate">{playing.title}</p>
@@ -689,6 +692,16 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
           </motion.div>
         </AnimatePresence>
 
+        {plus && (mode === 'watch' || mode === 'listen') && !ambient && (
+          <button id="first-nowbar" onPointerDown={(e) => e.stopPropagation()} onClick={() => { cue('select'); go('home'); }}
+            className="absolute left-8 right-8 bottom-8 z-10 flex items-center gap-6 rounded-[32px] p-4 pr-6 border border-white/15 text-left" style={{ background: 'rgba(14,16,22,.94)', backdropFilter: 'blur(20px)', boxShadow: '0 20px 50px rgba(0,0,0,.6)' }}>
+            {playing.art ? <img src={playing.art} alt="" className="rounded-[20px] object-cover shrink-0" style={{ width: 110, height: 110 }} /> : <span className="w-[110px] h-[110px] rounded-[20px] shrink-0" style={{ background: `hsl(${playing.hue} 50% 30%)` }} />}
+            <span className="flex-1 min-w-0"><span className="block text-[24px] uppercase tracking-[.18em]" style={{ color: accent }}>{isMusic ? 'Now playing' : 'On your seat screen'}</span>
+              <span className="block text-[36px] font-semibold truncate">{playing.title}</span><span className="block text-[26px] text-white/55 truncate">{playing.sub}</span></span>
+            <span role="button" aria-label="Play / pause" onClick={(e) => { e.stopPropagation(); cue('select'); setIsPlaying((x) => !x); }} className="w-[110px] h-[110px] rounded-full bg-white/10 flex items-center justify-center shrink-0"><MIcon name={isPlaying ? 'pause' : 'play'} size={52} /></span>
+            <span className="absolute left-0 right-0 bottom-0 h-[6px] rounded-full overflow-hidden"><span className="block h-full" style={{ width: `${pct * 100}%`, background: accent }} /></span>
+          </button>)}
+
         {/* hard-press options sheet */}
         <AnimatePresence>{sheet && (
           <motion.div className="absolute inset-x-0 bottom-0 rounded-t-[56px] bg-black/80 backdrop-blur-xl border-t border-white/15 px-14 pt-10 pb-14" initial={{ y: 500 }} animate={{ y: 0 }} exit={{ y: 500 }} transition={{ type: 'spring', stiffness: 200, damping: 26 }}
@@ -772,6 +785,11 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
             return (
               <g key={k.mode}>
                 <path d={segPath(i)} fill="rgba(255,255,255,.03)" />
+                {plus && (k.mode === 'watch' || k.mode === 'listen') && recent[k.mode]?.art && (<>
+                  <clipPath id={`segClip${i}`}><path d={segPath(i)} /></clipPath>
+                  <image href={recent[k.mode]!.art} x={keyPos(i).x - DIAL.cx + DIAL.lip - 260} y={keyPos(i).y - DIAL.cy + DIAL.lip - 260} width="520" height="520" preserveAspectRatio="xMidYMid slice" clipPath={`url(#segClip${i})`} opacity={on ? 0.75 : 0.45} style={{ transition: 'opacity .4s' }} />
+                  <path d={segPath(i)} fill="rgba(0,0,0,.38)" />
+                </>)}
                 {/* display under the glass: light pool in the active segment */}
                 <motion.path d={segPath(i)} fill="url(#poolG)" initial={false} animate={{ opacity: on || (k.mode === 'light' && light > 0) ? 1 : 0 }} transition={{ duration: 0.45 }} />
                 <path d={segPath(i)} fill="url(#glassG)" stroke={on ? accent : 'rgba(255,255,255,.2)'} strokeWidth={on ? 3 : 1.5} style={{ transition: 'stroke .4s' }} />
@@ -827,6 +845,8 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
           className="absolute rounded-full flex flex-col items-center justify-center overflow-hidden"
           style={{ left: DIAL.lip - DIAL.rIn + 18, top: DIAL.lip - DIAL.rIn + 18, width: (DIAL.rIn - 18) * 2, height: (DIAL.rIn - 18) * 2,
             background: `radial-gradient(circle at 50% 70%, hsl(${hue} 55% 22%), #050507 75%)`, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1), inset 0 10px 30px rgba(0,0,0,.8)', opacity: ambient ? 0.5 : 1 }}>
+          {plus && !sleep && (mode === 'home' || mode === 'watch' || mode === 'listen') && playing.art && (
+            <span className="absolute inset-0" style={{ background: `linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.45)), url(${playing.art}) center/cover` }} />)}
           <AnimatePresence mode="wait">
             <motion.span key={volShow ? 'vol' : mode + isPlaying + light + parts.join() + poi + sleep} className="relative flex flex-col items-center" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ duration: 0.2 }}>
               {sleep ? (<><span className="text-[56px] font-semibold">Wake</span><span className="text-[20px] uppercase tracking-widest text-white/55">tap</span></>)
