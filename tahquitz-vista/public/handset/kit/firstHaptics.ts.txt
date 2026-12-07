@@ -18,6 +18,16 @@ export const HAPTICS: Record<Cue, { lra: { freqHz: number; ms: number; amp: numb
 };
 
 let ctx: AudioContext | null = null;
+function getCtx() {
+  ctx = ctx || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+  if (ctx.state !== 'running') ctx.resume().catch(() => { /* needs gesture */ });
+  return ctx;
+}
+// Browsers keep audio suspended until a real tap/key; wheel/scroll doesn't count.
+if (typeof window !== 'undefined') {
+  const unlock = () => { try { getCtx(); } catch { /* */ } };
+  ['pointerdown', 'touchstart', 'keydown', 'click'].forEach((ev) => window.addEventListener(ev, unlock, { capture: true, passive: true }));
+}
 export function playCue(cue: Cue, opts: { sound: boolean; haptic: boolean }) {
   const c = HAPTICS[cue];
   if (opts.haptic && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
@@ -25,7 +35,7 @@ export function playCue(cue: Cue, opts: { sound: boolean; haptic: boolean }) {
   }
   if (!opts.sound || typeof window === 'undefined') return;
   try {
-    ctx = ctx || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    const ac = getCtx(); ctx = ac;
     let t = ctx.currentTime;
     for (const tn of c.tone) {
       const o = ctx.createOscillator(), g = ctx.createGain();
