@@ -155,6 +155,9 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   const [recent, setRecent] = useState<{ watch?: Item; listen?: Item }>({});
   useEffect(() => { setRecent((r) => ({ ...r, [playing.kind === 'Music' ? 'listen' : 'watch']: playing })); }, [playing]);
   const isMusic = playing.kind === 'Music';
+  /** only ONE media key is live: the one actually playing */
+  const keyLive = (m: Mode) => isPlaying && ((m === 'listen' && isMusic) || (m === 'watch' && !isMusic));
+  const left = (s2: number) => { const m2 = Math.max(0, Math.round(s2 / 60)); return m2 >= 60 ? `${Math.floor(m2 / 60)}h ${m2 % 60}m` : `${m2}m`; };
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const quietOn = plus && ps.quiet && (sleep || (mood === 'auto' ? autoMood() : mood) === 'night');
@@ -179,6 +182,16 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   useEffect(() => { if (!plus || !ps.wake) return; const id = setTimeout(() => { setAlarm(true); cue('call'); setTimeout(() => cue('call'), 2200); }, 12000); return () => clearTimeout(id); }, [plus, ps.wake]); // eslint-disable-line react-hooks/exhaustive-deps
   const podHue = matchArt ? playing.hue : (SCENES.find((x) => x.id === scene)?.hue ?? 40);
   const podOn = plus && (scene !== null || light > 0);
+
+  const keyWash = (m: Mode): string | null => m === 'light' ? (podOn ? `hsl(${podHue} 85% 55%)` : null) : keyLive(m) ? accent : null;
+  const keyStatus = (m: Mode): string | null => {
+    if (m === 'watch') return keyLive('watch') ? `${left(playing.duration - pos)} left` : null;
+    if (m === 'listen') return keyLive('listen') ? 'Now playing' : null;
+    if (m === 'light') return light ? `${SCENES.find((x) => x.id === scene)?.label ?? 'Light'} ${light}%` : 'Off';
+    if (m === 'seat') { const n = Object.keys(SEAT_PRESETS).find((k2) => JSON.stringify(SEAT_PRESETS[k2]) === JSON.stringify(seat)); return n ?? `Back ${Math.round(seat.back)}%`; }
+    if (m === 'map') return `Land ${left((1 - flight) * 10.5 * 3600)}`;
+    return null;
+  };
 
   /** returns true if this interaction only woke the screen */
   const wake = () => { bumpIdle(); if (ambient) { setAmbient(false); cue('wake'); if (plus) setCrane(Date.now()); return true; } return false; };
@@ -785,11 +798,8 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
             return (
               <g key={k.mode}>
                 <path d={segPath(i)} fill="rgba(255,255,255,.03)" />
-                {plus && (k.mode === 'watch' || k.mode === 'listen') && recent[k.mode]?.art && (<>
-                  <clipPath id={`segClip${i}`}><path d={segPath(i)} /></clipPath>
-                  <image href={recent[k.mode]!.art} x={keyPos(i).x - DIAL.cx + DIAL.lip - 260} y={keyPos(i).y - DIAL.cy + DIAL.lip - 260} width="520" height="520" preserveAspectRatio="xMidYMid slice" clipPath={`url(#segClip${i})`} opacity={on ? 0.75 : 0.45} style={{ transition: 'opacity .4s' }} />
-                  <path d={segPath(i)} fill="rgba(0,0,0,.38)" />
-                </>)}
+                {plus && keyWash(k.mode) && <path d={segPath(i)} fill={`url(#wash${i})`} />}
+                {plus && keyWash(k.mode) && <defs><radialGradient id={`wash${i}`} cx={(keyPos(i).x - DIAL.cx + DIAL.lip) / (DIAL.lip * 2)} cy={(keyPos(i).y - DIAL.cy + DIAL.lip) / (DIAL.lip * 2)} r=".32"><stop offset="0" stopColor={keyWash(k.mode)!} stopOpacity=".55" /><stop offset="1" stopColor={keyWash(k.mode)!} stopOpacity="0" /></radialGradient></defs>}
                 {/* display under the glass: light pool in the active segment */}
                 <motion.path d={segPath(i)} fill="url(#poolG)" initial={false} animate={{ opacity: on || (k.mode === 'light' && light > 0) ? 1 : 0 }} transition={{ duration: 0.45 }} />
                 <path d={segPath(i)} fill="url(#glassG)" stroke={on ? accent : 'rgba(255,255,255,.2)'} strokeWidth={on ? 3 : 1.5} style={{ transition: 'stroke .4s' }} />
@@ -829,10 +839,13 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
           return (
             <div key={k.mode} id={`first-key-${k.mode}`} aria-label={k.label} className="absolute flex flex-col items-center pointer-events-none"
               style={{ left: p.x - DIAL.cx + DIAL.lip - 90, top: p.y - DIAL.cy + DIAL.lip - 70, width: 180, opacity: ambient ? 0.4 : 1, transition: 'opacity 1s' }}>
-              <motion.span animate={{ scale: on ? 1.08 : 1 }} style={{ color: on ? '#fff' : 'rgba(255,255,255,.72)', filter: on ? `drop-shadow(0 0 12px ${accent})` : 'none' }}>
-                <MIcon name={k.icon} size={84} off={lightOff && mode === 'light'} />
+              <motion.span animate={{ scale: on ? 1.08 : 1 }} style={{ color: plus && k.mode === 'light' && podOn ? `hsl(${podHue} 85% 72%)` : on ? '#fff' : 'rgba(255,255,255,.72)', filter: on ? `drop-shadow(0 0 12px ${accent})` : 'none' }}>
+                {plus && keyLive(k.mode) && k.mode === 'listen' && playing.art
+                  ? <img src={playing.art} alt="" className="rounded-full object-cover" style={{ width: 76, height: 76, boxShadow: `0 0 0 3px ${accent}` }} />
+                  : <MIcon name={k.icon} size={plus && keyStatus(k.mode) ? 72 : 84} off={lightOff && mode === 'light'} />}
               </motion.span>
               <span className="mt-1" style={{ color: on ? '#fff' : 'rgba(255,255,255,.5)', fontSize: plus ? (ps.large ? 36 : 31) : 24, fontWeight: plus ? 500 : undefined }}>{plus ? t(k.label) : k.label}</span>
+              {plus && keyStatus(k.mode) && <span className="tabular-nums whitespace-nowrap" style={{ fontSize: ps.large ? 30 : 26, color: keyLive(k.mode) ? accent : k.mode === 'light' && podOn ? `hsl(${podHue} 85% 72%)` : 'rgba(255,255,255,.6)' }}>{keyStatus(k.mode)}</span>}
             </div>
           );
         })}
@@ -845,8 +858,9 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
           className="absolute rounded-full flex flex-col items-center justify-center overflow-hidden"
           style={{ left: DIAL.lip - DIAL.rIn + 18, top: DIAL.lip - DIAL.rIn + 18, width: (DIAL.rIn - 18) * 2, height: (DIAL.rIn - 18) * 2,
             background: `radial-gradient(circle at 50% 70%, hsl(${hue} 55% 22%), #050507 75%)`, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.1), inset 0 10px 30px rgba(0,0,0,.8)', opacity: ambient ? 0.5 : 1 }}>
-          {plus && !sleep && (mode === 'home' || mode === 'watch' || mode === 'listen') && playing.art && (
-            <span className="absolute inset-0" style={{ background: `linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.45)), url(${playing.art}) center/cover` }} />)}
+          {plus && !sleep && !volShow && (mode === 'home' || mode === 'watch' || mode === 'listen') && (
+            <svg className="absolute inset-0 pointer-events-none" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="2" />
+              <circle cx="50" cy="50" r="47" fill="none" stroke={accent} strokeWidth="2.4" strokeLinecap="round" pathLength="100" strokeDasharray={`${pct * 100} 100`} transform="rotate(-90 50 50)" style={{ transition: 'stroke-dasharray 1s linear' }} /></svg>)}
           <AnimatePresence mode="wait">
             <motion.span key={volShow ? 'vol' : mode + isPlaying + light + parts.join() + poi + sleep} className="relative flex flex-col items-center" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={{ duration: 0.2 }}>
               {sleep ? (<><span className="text-[56px] font-semibold">Wake</span><span className="text-[20px] uppercase tracking-widest text-white/55">tap</span></>)
@@ -854,6 +868,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
                 : mode === 'seat' ? (<><span className="text-[44px] font-semibold capitalize text-center leading-tight px-6">{parts.length === 4 ? 'All' : parts.length > 1 ? `${parts.length} parts` : part}</span><span className="text-[20px] uppercase tracking-widest text-white/55">{parts.length < 4 ? 'tap: all' : 'tap: back only'}</span></>)
                   : mode === 'light' ? (<><span className="text-[76px] font-semibold tabular-nums">{light}%</span><span className="text-[20px] uppercase tracking-widest text-white/55">{light ? 'tap off' : 'tap on'}</span></>)
                     : mode === 'map' ? (<><MIcon name="plane" size={80} /><span className="text-[20px] uppercase tracking-widest text-white/55 mt-2">{poi >= 0 ? 'tap to follow' : 'turn to explore'}</span></>)
+                      : plus && (mode === 'home' || mode === 'watch' || mode === 'listen') ? (<><MIcon name={isPlaying ? 'pause' : 'play'} size={96} /><span className="text-[26px] uppercase tracking-widest text-white/60 mt-1">{isPlaying ? 'Pause' : 'Play'}</span></>)
                       : mode === 'watch' || mode === 'listen' ? (<><MIcon name="play" size={96} /><span className="text-[20px] uppercase tracking-widest text-white/55 mt-2">Play</span></>)
                         : <MIcon name={isPlaying ? 'pause' : 'play'} size={104} />}
             </motion.span>
