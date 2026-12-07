@@ -7,7 +7,7 @@ import { playCue, type Cue } from './firstHaptics';
 import { MIcon, type IconName } from './firstIcons';
 import Globe, { POIS } from './firstGlobe';
 import { PlusLayer, useSpa, PLUS0, type PlusState } from './firstPlus';
-import { WatchBrowse, MusicBrowse, Standby, WakeAlarm, SCENES, useFavs, useScroller } from './firstBrowse';
+import { WatchBrowse, MusicBrowse, Standby, WakeAlarm, SCENES, useFavs } from './firstBrowse';
 import { fmtMins } from './firstLibrary';
 import { tr, isRtl, MANTRAS, dayIndex, type Lang } from './firstI18n';
 import { parse } from './firstCommand';
@@ -148,7 +148,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   const [ringAngle, setRingAngle] = useState(0);
   const [flight, setFlight] = useState(0.46);
   const board = useRef<HTMLDivElement>(null);
-  const browseRef = useRef<HTMLDivElement | null>(null); const scrollBrowse = useScroller(browseRef);
+  const browseRef = useRef<HTMLDivElement | null>(null);
   const { favs, toggle: toggleFav } = useFavs();
   const [scene, setScene] = useState<string | null>(null); const [matchArt, setMatchArt] = useState(true);
   const [alarm, setAlarm] = useState(false);
@@ -219,9 +219,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
       setLight((l) => { const v = clamp(l + d * 5, 0, 100); cue(v === l ? 'boundary' : 'detent'); return v; });
     } else if (mode === 'map') {
       setPoi((p) => { const v = clamp(p + d, -1, POIS.length - 1); cue(v === p ? 'boundary' : 'detent'); return v; });
-    } else if (plus && (mode === 'watch' || mode === 'listen')) {
-      cue(scrollBrowse(d > 0 ? 1 : -1) ? 'detent' : 'boundary');
-    } else if ((mode === 'watch' || mode === 'listen') && carouselList.length) {
+    } else if ((mode === 'watch' || mode === 'listen') && carouselList.length && !plus) {
       setCarousel((c) => { const v = clamp(c + d, 0, carouselList.length - 1); cue(v === c ? 'boundary' : 'detent'); return v; });
     } else {
       setVolume((v) => { const n = clamp(v + d, 0, kidsOn ? 12 : 20); cue(n === v ? 'boundary' : 'detent'); return n; }); setVolShow(Date.now());
