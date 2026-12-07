@@ -161,7 +161,7 @@ export default function HandsetFirst({ theme, lib, sim6, dither, sound, haptic, 
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const quietOn = plus && ps.quiet && (sleep || (mood === 'auto' ? autoMood() : mood) === 'night');
-  const cue = useCallback((c: Cue) => playCue(c, { sound: sound && !quietOn, haptic }), [sound, haptic, quietOn]);
+  const cue = useCallback((c: Cue) => playCue(c, { sound: sound && !(plus && ps.quiet && sleep), haptic }), [sound, haptic, plus, ps.quiet, sleep]);
   useSpa(plus ? ps.spa : null, sound);
   const hexToHue = (hex: string) => { const h = hex.replace('#', ''); const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; const hh = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return Math.round(hh * 60 + 360) % 360; };
   const hue = theme.followArt ? playing.hue : hexToHue(theme.primary);
