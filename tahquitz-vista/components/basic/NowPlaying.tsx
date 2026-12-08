@@ -43,6 +43,9 @@ export default function NowPlaying({ np, setNp, vol, setVol, onMap }: {
   const volT = useRef<any>(0);
 
   useEffect(() => { if (np?.open) { setFull(true); setNp(n => n && { ...n, open: false }); } }, [np?.open]); // eslint-disable-line
+  const [closing, setClosing] = useState(false);
+  const close = (then?: () => void) => { buzz(14); setClosing(true); setTimeout(() => { setFull(false); setClosing(false); setDy(0); then?.(); }, 520); };
+  const seek = (sec: number) => setNp(n => n && { ...n, t: Math.max(0, Math.min(durOf(n) - 1, n.t + sec)) });
 
   const showVol = () => { setVolOn(true); clearTimeout(volT.current); volT.current = setTimeout(() => setVolOn(false), 1400); };
 
@@ -74,13 +77,15 @@ export default function NowPlaying({ np, setNp, vol, setVol, onMap }: {
       )}
 
       {np && cur && full && (
-        <div className={s.full} style={{ transform: `translateY(${dy}px)`, opacity: 1 - dy / 600 }}
+        <div className={`${s.full} ${closing ? s.closing : ''} ${drag.current ? s.dragging : ''}`}
+          style={{ transform: `translateY(${dy}px) scale(${1 - Math.min(dy, 400) / 2400})`, borderRadius: Math.min(dy / 2, 60) }}
           onPointerDown={e => { e.stopPropagation(); drag.current = { y: e.clientY }; }}
-          onPointerMove={e => { if (drag.current && drag.current.v == null) setDy(Math.max(0, e.clientY - drag.current.y)); }}
-          onPointerUp={() => { if (dy > 120) { setFull(false); onMap(); buzz(14); } setDy(0); drag.current = null; }}>
+          onPointerMove={e => { if (drag.current && drag.current.v == null) { const d = e.clientY - drag.current.y; setDy(d > 0 ? d : d / 6); } }}
+          onPointerUp={() => { drag.current = null; if (dy > 120) close(onMap); else setDy(0); }}>
+          <span className={s.orbs}>{[0, 1, 2, 3, 4].map(i => <i key={i} style={{ backgroundImage: `url("${cur.art}")`, ['--i' as any]: i }} />)}</span>
           <span className={s.grab} />
-          <div className={s.label}>{np.kind === 'Music' ? 'Now playing' : 'Now showing'} · swipe down for the map</div>
-          <div className={`${s.bigArt} ${np.kind === 'Movies' ? s.film : ''}`} style={{ backgroundImage: `url("${cur.art}")`, transform: `scale(${np.playing ? 1 : 0.88})` }} />
+          <div className={s.label}>{np.kind === 'Music' ? 'Now playing' : 'Now showing'} · turn to scrub · swipe down for the map</div>
+          <Platter key={cur.id} art={cur.art} kind={np.kind} playing={np.playing} onSeek={seek} />
           <div className={s.title}>{cur.title}</div>
           <div className={s.sub}>{cur.sub}</div>
           <div className={s.scrub} onPointerDown={e => { e.stopPropagation(); const r = (e.currentTarget as Element).getBoundingClientRect(); const v = (e.clientX - r.left) / r.width; setNp(n => n && { ...n, t: Math.round(v * dur) }); buzz(); }}>
@@ -93,12 +98,58 @@ export default function NowPlaying({ np, setNp, vol, setVol, onMap }: {
             <button onClick={() => (np.kind === 'Music' ? skip(1) : setNp(n => n && { ...n, t: Math.min(dur, n.t + 15) }))}>{np.kind === 'Music' ? '⏭' : '15↻'}</button>
           </div>
           <div className={s.foot}>
-            <button onClick={() => { setFull(false); onMap(); }}>Map</button>
+            <button onClick={() => close(onMap)}>Map</button>
             <span>Volume {Math.round(vol * 100)} · slide the right edge</span>
-            <button onClick={() => { setNp(() => null); setFull(false); }}>Stop</button>
+            <button onClick={() => close(() => setNp(() => null))}>Stop</button>
           </div>
         </div>
       )}
     </>
+  );
+}
+
+/** A record (music) or 35mm reel (movies) that spins while playing; turn it with a finger to rewind / fast-forward. */
+function Platter({ art, kind, playing, onSeek }: { art: string; kind: 'Music' | 'Movies'; playing: boolean; onSeek: (sec: number) => void }) {
+  const [rot, setRot] = useState(0);
+  const [shift, setShift] = useState(0); // seconds scrubbed in this gesture
+  const [held, setHeld] = useState(false);
+  const el = useRef<HTMLDivElement>(null);
+  const g = useRef<{ a: number; cx: number; cy: number } | null>(null);
+  const vel = useRef(0);
+  const seekRef = useRef(onSeek); seekRef.current = onSeek;
+  const perTurn = kind === 'Music' ? 20 : 120; // seconds per full turn
+  useEffect(() => {
+    let last = performance.now(), raf = 0;
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (!g.current) {
+        const base = playing ? (kind === 'Music' ? 160 : 30) : 0; // 33⅓ feel / slow reel
+        const coast = vel.current - base;
+        if (Math.abs(coast) > 20) seekRef.current((coast * dt) / 360 * perTurn); // flick momentum keeps scrubbing
+        vel.current += (base - vel.current) * Math.min(1, dt * 2.2);
+        if (Math.abs(vel.current) > 0.5) setRot(r => r + vel.current * dt);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, kind, perTurn]);
+  const ang = (e: React.PointerEvent) => Math.atan2(e.clientY - g.current!.cy, e.clientX - g.current!.cx) * 57.3;
+  const fmtS = (x: number) => `${x < 0 ? '−' : '+'}${Math.floor(Math.abs(x) / 60)}:${String(Math.floor(Math.abs(x) % 60)).padStart(2, '0')}`;
+  return (
+    <div ref={el} className={`${s.platter} ${kind === 'Movies' ? s.reelP : s.vinyl} ${playing ? '' : s.paused} ${held ? s.held : ''}`}
+      onPointerDown={e => { e.stopPropagation(); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); const r = el.current!.getBoundingClientRect(); g.current = { a: 0, cx: r.left + r.width / 2, cy: r.top + r.height / 2 }; g.current.a = ang(e); vel.current = 0; setShift(0); setHeld(true); buzz(6); }}
+      onPointerMove={e => { const c = g.current; if (!c) return; e.stopPropagation(); const a = ang(e); let d = a - c.a; if (d > 180) d -= 360; if (d < -180) d += 360; c.a = a;
+        setRot(r => r + d); vel.current = d * 60; const sec = d / 360 * perTurn; onSeek(sec); setShift(x => x + sec);
+        if (Math.floor((rot + d) / 30) !== Math.floor(rot / 30)) buzz(3); }}
+      onPointerUp={e => { e.stopPropagation(); g.current = null; setHeld(false); setTimeout(() => setShift(0), 800); }}
+      onPointerCancel={() => { g.current = null; setHeld(false); }}>
+      <div className={s.disc} style={{ transform: `rotate(${rot}deg)` }}>
+        {kind === 'Movies' && [0, 1, 2, 3, 4, 5].map(i => <i key={i} className={s.spoke} style={{ transform: `rotate(${i * 60}deg) translateY(-84px)` }} />)}
+        <b style={{ backgroundImage: `url("${art}")` }} />
+      </div>
+      {kind === 'Music' && <span className={s.toneArm} style={{ transform: `rotate(${playing ? 24 : 4}deg)` }} />}
+      {shift !== 0 && <span className={s.shift}>{shift > 0 ? '⏩' : '⏪'} {fmtS(shift)}</span>}
+    </div>
   );
 }
