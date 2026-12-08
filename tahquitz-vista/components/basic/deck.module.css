@@ -1,0 +1,55 @@
+/* Each .box sits exactly on the opened sleeve (200×200, left edge at stage centre − 150). */
+.box { position: absolute; left: 50%; top: 0; width: 200px; height: 200px; margin-left: -150px; transform-origin: 50% 0; pointer-events: none; }
+.box > * { pointer-events: auto; }
+
+/* --- turntable --- */
+.record { position: absolute; top: 6px; width: 188px; height: 188px; border-radius: 50%; cursor: grab; touch-action: none;
+  transition: left var(--dur-spatial) var(--ease-spatial); filter: drop-shadow(0 18px 24px rgba(0,0,0,.45)); }
+.grooves { position: absolute; inset: 0; border-radius: 50%; animation: spin 1.8s linear infinite;
+  background:
+    conic-gradient(from 0deg, transparent, rgba(255,255,255,.14), transparent 22%, transparent 50%, rgba(255,255,255,.1), transparent 72%),
+    repeating-radial-gradient(circle, #141414 0 1px, #222 1px 3px); }
+.grooves b { position: absolute; inset: 34%; border-radius: 50%; background-size: cover; background-position: center; box-shadow: 0 0 0 2px #0a0a0a; }
+.grooves b::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #e9e2d0; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.pivot { position: absolute; left: 286px; top: -6px; width: 30px; height: 30px; border-radius: 50%;
+  background: radial-gradient(circle, #f4f6f8 0 30%, #9aa3ad 32% 70%, #6b7380 72%); box-shadow: 0 6px 14px rgba(0,0,0,.4); }
+.arm { position: absolute; left: 298px; top: 8px; width: 6px; height: 160px; border-radius: 6px; transform-origin: 3px 0; cursor: grab; touch-action: none;
+  background: linear-gradient(90deg, #8c949e, #f4f6f8 50%, #8c949e); box-shadow: 4px 8px 12px rgba(0,0,0,.35);
+  transition: transform var(--dur-spatial) var(--ease-spatial); }
+.arm::before { content: ''; position: absolute; left: -14px; top: -14px; width: 34px; height: 34px; } /* bigger grab area */
+.armDrag { transition: none; cursor: grabbing; }
+.head { position: absolute; left: -7px; bottom: -14px; width: 20px; height: 26px; border-radius: 6px 6px 10px 10px; background: linear-gradient(180deg, #2b2b2b, #111); }
+.head::after { content: ''; position: absolute; left: 8px; bottom: -4px; width: 4px; height: 6px; border-radius: 2px; background: var(--sun, #ffad00); }
+.pullTab { position: absolute; left: 150px; top: 80px; border: 0; border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  background: var(--fg); color: var(--bg2); animation: nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: translateX(6px); } }
+
+.hint { position: absolute; left: 0; top: 206px; width: 320px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--sub); opacity: .7; pointer-events: none; }
+
+/* --- 35mm reel --- */
+.reel { position: absolute; left: 92px; top: 6px; width: 188px; height: 188px; border-radius: 50%; cursor: grab; touch-action: none;
+  background:
+    radial-gradient(circle, transparent 0 13%, rgba(0,0,0,.35) 13.5% 14.5%, transparent 15%),
+    radial-gradient(circle, transparent 0 96%, rgba(0,0,0,.5) 97%),
+    conic-gradient(from 20deg, #e9edf2, #9aa3ad, #f4f6f8, #8c949e, #dfe4ea, #a3abb5, #e9edf2);
+  box-shadow: 0 20px 40px -10px rgba(0,0,0,.6), inset 0 0 0 3px rgba(255,255,255,.35); }
+.hole { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
+  background: repeating-radial-gradient(circle at 50% 160%, #3b2414 0 2px, #2a190d 2px 4px); box-shadow: inset 0 3px 6px rgba(0,0,0,.6), 0 0 0 2px rgba(255,255,255,.25); }
+.hub { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: radial-gradient(circle, #222 0 22%, #c8ced6 24% 60%, #7d8590 62%); }
+/* film strip with real frames of the poster, advancing as the reel turns */
+.strip { position: absolute; left: 190px; top: 150px; width: 150px; height: 40px; display: flex; gap: 4px; padding: 7px 4px; transform: rotate(10deg); transform-origin: 0 50%;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 5px, #f2e6c9 5px 9px, transparent 9px 14px) 0 1px / 100% 4px repeat-x,
+    repeating-linear-gradient(90deg, transparent 0 5px, #f2e6c9 5px 9px, transparent 9px 14px) 0 35px / 100% 4px repeat-x,
+    #2a190d;
+  -webkit-mask-image: linear-gradient(90deg, #000 70%, transparent); mask-image: linear-gradient(90deg, #000 70%, transparent); }
+.strip i { flex: none; width: 34px; height: 26px; border-radius: 2px; background-size: cover; background-position: center; filter: sepia(.35) contrast(1.1); opacity: .9; }
+/* projector beam from the reel hub onto the poster */
+.beam { position: absolute; left: -10px; top: -10px; width: 200px; height: 220px; pointer-events: none;
+  background: radial-gradient(60% 50% at 100% 50%, rgba(255,240,200,.55), rgba(255,240,200,0) 70%);
+  clip-path: polygon(100% 45%, 0 0, 0 100%, 100% 55%); mix-blend-mode: screen; animation: flick .12s steps(2) infinite; }
+.flicker { position: absolute; inset: 0; border-radius: 4px; pointer-events: none; background: rgba(255,240,200,.08); mix-blend-mode: screen; animation: flick .1s steps(2) infinite; }
+@keyframes flick { 50% { opacity: .75; } }
+@media (prefers-reduced-motion: reduce) { .grooves, .beam, .flicker, .pullTab { animation: none; } }

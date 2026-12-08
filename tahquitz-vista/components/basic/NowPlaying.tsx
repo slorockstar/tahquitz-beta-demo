@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import s from './nowplaying.module.css';
 import type { CrateItem } from './Crate';
 
-export type NP = { list: CrateItem[]; i: number; kind: 'Music' | 'Movies'; playing: boolean; t: number };
+export type NP = { list: CrateItem[]; i: number; kind: 'Music' | 'Movies'; playing: boolean; t: number; open?: boolean };
 const buzz = (ms = 8) => { try { navigator.vibrate?.(ms); } catch {} };
 const fmt = (sec: number) => { const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = Math.floor(sec % 60); return (h ? `${h}:${String(m).padStart(2, '0')}` : `${m}`) + `:${String(x).padStart(2, '0')}`; };
 export const durOf = (np: NP) => (np.kind === 'Music' ? 200 + (np.list[np.i].title.length * 9) % 90 : 5400 + (np.list[np.i].title.length * 211) % 2400);
@@ -42,7 +42,7 @@ export default function NowPlaying({ np, setNp, vol, setVol, onMap }: {
   const [dy, setDy] = useState(0);
   const volT = useRef<any>(0);
 
-  useEffect(() => { if (np && np.t === 0 && np.playing) setFull(true); }, [np?.list[np.i]?.id]); // eslint-disable-line
+  useEffect(() => { if (np?.open) { setFull(true); setNp(n => n && { ...n, open: false }); } }, [np?.open]); // eslint-disable-line
 
   const showVol = () => { setVolOn(true); clearTimeout(volT.current); volT.current = setTimeout(() => setVolOn(false), 1400); };
 

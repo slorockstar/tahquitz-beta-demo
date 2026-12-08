@@ -5,6 +5,7 @@
 // 3. Tap the front cover: it lifts out, the disc slides from the sleeve, details on tabs.
 import { useEffect, useRef, useState } from 'react';
 import s from './crate.module.css';
+import Deck from './Deck';
 
 export type CrateItem = { id: string; art: string; title: string; sub: string; tags: string[]; facts: [string, string][]; notes: string[]; cta: string };
 type Mode = 'spines' | 'fan' | 'detail';
@@ -12,12 +13,14 @@ type Mode = 'spines' | 'fan' | 'detail';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const buzz = (ms = 8) => { try { navigator.vibrate?.(ms); } catch {} };
 
-export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompact, scrollY = 0 }: { items: CrateItem[]; tilt: { x: number; y: number }; kind: 'Music' | 'Movies'; wide?: boolean; onPlay?: (i: number) => void; onCompact?: (v: boolean) => void; scrollY?: number }) {
+export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompact, nowId, playing = false, onToggle, onSeek }: { items: CrateItem[]; tilt: { x: number; y: number }; kind: 'Music' | 'Movies'; wide?: boolean; onPlay?: (i: number) => void; onCompact?: (v: boolean) => void; nowId?: string; playing?: boolean; onToggle?: (i: number, play: boolean) => void; onSeek?: (sec: number) => void }) {
   const [mode, setMode] = useState<Mode>('spines');
   const [pos, setPos] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [tab, setTab] = useState(0);
   const [peek, setPeek] = useState(false);
+  const [infoY, setInfoY] = useState(0);
+  const k = mode === 'detail' ? clamp(infoY / 160, 0, 1) : 0;
   const press = useRef<any>(0);
   const g = useRef({ pts: new Map<number, { x: number; y: number }>(), d0: 0, x: 0, p0: 0, moved: 0, v: 0, t: 0 });
   const raf = useRef(0);
@@ -89,7 +92,7 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
     if (single && c.moved < 2) {
       // tap
       if (mode === 'spines') { if (hit != null) setPos(hit); setMode('fan'); buzz(18); }
-      else if (mode === 'fan') { if (hit != null && hit !== idx) { cancelAnimationFrame(raf.current); setPos(hit); } else { setMode('detail'); setTab(0); buzz(22); } }
+      else if (mode === 'fan') { if (hit != null && hit !== idx) { cancelAnimationFrame(raf.current); setPos(hit); } else { setMode('detail'); setTab(0); setInfoY(0); buzz(22); } }
       return;
     }
     glide(pos, c.v * 1.4);
@@ -99,7 +102,7 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
 
   return (
     <div className={`${s.wrap} ${s[mode]} ${wide ? s.wide : ''}`}>
-      <div className={s.stage} style={mode === 'detail' ? ({ ['--k' as any]: clamp(scrollY / 200, 0, 1), height: 300 - 196 * clamp(scrollY / 200, 0, 1) } as any) : undefined} onPointerDown={down} onPointerMove={move} onPointerUp={e => up(e)} onPointerCancel={e => up(e)}
+      <div className={s.stage} style={mode === 'detail' ? ({ ['--k' as any]: k, height: 250 - 140 * k } as any) : undefined} onPointerDown={down} onPointerMove={move} onPointerUp={e => up(e)} onPointerCancel={e => up(e)}
         onWheel={e => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; setPos(p => clamp(p + d / (SP * 3), 0, max)); clearTimeout((g.current as any).w); (g.current as any).w = setTimeout(() => glide(pos, 0), 120); }}>
         {items.map((it, i) => {
           const d = i - pos;
@@ -127,20 +130,13 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
               style={{ transform: t, zIndex: z, opacity: op, width: w, marginLeft: -w / 2, transition: dragging ? 'none' : undefined, ['--art' as any]: `url("${it.art}")` }}>
               <span className={s.spine}><b>{it.title}</b><i>{it.sub.split(' · ')[0]}</i></span>
               <span className={s.cover} />
-              {mode === 'detail' && isCur && kind === 'Music' && <span className={s.disc} />}
-              {mode === 'detail' && isCur && kind === 'Movies' && (
-                <span className={s.reelWrap}>
-                  <span className={s.leader} />
-                  <span className={s.reel}>
-                    {[0, 1, 2, 3, 4, 5].map(k => <i key={k} className={s.hole} style={{ transform: `rotate(${k * 60}deg) translateY(-54px)` }} />)}
-                    <b className={s.hub} />
-                  </span>
-                </span>
-              )}
-              {mode === 'detail' && isCur && kind === 'Movies' && <span className={s.filmFx}><em>▶ PLAY</em><em>{'00:00:' + String(Math.floor(Date.now() / 1000) % 60).padStart(2, '0')}</em></span>}
             </div>
           );
         })}
+        {mode === 'detail' && cur && (
+          <Deck key={cur.id} kind={kind} art={cur.art} k={k} playing={playing && nowId === cur.id}
+            onToggle={p => onToggle?.(idx, p)} onSeek={onSeek} />
+        )}
       </div>
 
       {peek && cur && (
@@ -155,12 +151,12 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
       )}
 
       {mode === 'detail' && cur ? (
-        <div className={s.info} key={cur.id} onPointerDown={e => e.stopPropagation()}>
+        <div className={s.info} key={cur.id} onPointerDown={e => e.stopPropagation()} onScroll={e => setInfoY((e.currentTarget as HTMLDivElement).scrollTop)}>
           <div className={s.dTitle}>{cur.title}</div>
           <div className={s.dSub}>{cur.sub}</div>
           <div className={s.tags}>{cur.tags.map(t => <span key={t}>{t}</span>)}</div>
           <div className={s.actions}>
-            <button id="crate-play" className={s.primary} onClick={() => { buzz(30); onPlay?.(idx); }}>{cur.cta}</button>
+            <button id="crate-play" className={s.primary} onClick={() => { buzz(30); if (nowId === cur.id) onToggle?.(idx, !playing); else onPlay?.(idx); }}>{nowId === cur.id && playing ? 'Pause' : cur.cta}</button>
             <button className={s.ghost} onClick={() => { setMode('fan'); buzz(); }}>Back to crate</button>
           </div>
           <div className={s.tabs}>
