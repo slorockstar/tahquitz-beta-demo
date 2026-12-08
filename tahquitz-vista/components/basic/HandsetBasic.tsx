@@ -4,7 +4,8 @@
 // Media: a crate of sleeves (top edges only) — swipe with your finger, pinch to open, tilt to see front & back.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import s from './basic.module.css';
-import { ALBUMS, FILMS, fmtMins } from '@/components/dashboard/firstLibrary';
+import { ALBUMS, FILMS, fmtMins, fmtSecs } from '@/components/dashboard/firstLibrary';
+import Crate, { type CrateItem } from './Crate';
 
 type Tilt = { x: number; y: number };
 type Screen = 'Journey' | 'Music' | 'Movies' | 'Light' | 'Seat';
@@ -32,7 +33,6 @@ const bez = (t: number) => ({
 });
 const STARS = Array.from({ length: 60 }, (_, i) => ({ x: (i * 73) % 340, y: (i * 131) % 230, r: ((i * 7) % 3) * 0.4 + 0.4, d: (i % 7) * 0.6 }));
 
-type Item = { id: string; art: string; title: string; sub: string; back: string[]; cta: string };
 
 export default function HandsetBasic() {
   const [tilt, setTilt] = useState<Tilt>({ x: 0, y: 0 });
@@ -40,8 +40,6 @@ export default function HandsetBasic() {
   const [screen, setScreen] = useState<Screen>('Journey');
   const [wave, setWave] = useState<{ x: number; y: number; color: string; key: number } | null>(null);
   const [idx, setIdx] = useState(0);
-  const [open, setOpen] = useState(false);
-  const [flipped, setFlipped] = useState(false);
   const [crew, setCrew] = useState(false);
   const [lightLvl, setLightLvl] = useState(0.6);
   const [warmth, setWarmth] = useState<'Warm' | 'Neutral' | 'Cool'>('Warm');
@@ -49,14 +47,17 @@ export default function HandsetBasic() {
   const [massage, setMassage] = useState(false);
   const base = useRef<Tilt | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
-  const crate = useRef<{ pts: Map<number, { x: number; y: number }>; d0: number; y: number; x: number; moved: number }>({ pts: new Map(), d0: 0, y: 0, x: 0, moved: 0 });
   const knob = useRef<{ y: number; v: number } | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
 
   const light = LIGHT[screen];
-  const items: Item[] = screen === 'Music'
-    ? ALBUMS.map(a => ({ id: a.id, art: a.art, title: a.title, sub: `${a.artist} · ${a.year}`, back: a.tracks.slice(0, 6).map(t => `${t.n}. ${t.title}`), cta: 'Play album' }))
-    : FILMS.map(f => ({ id: f.id, art: f.art, title: f.title, sub: `${f.genre} · ${fmtMins(f.mins)}`, back: [f.synopsis, `Directed by ${f.director}`, f.cast.join(', '), f.mins < LEFT - 40 ? `Ends ${fmtMins(LEFT - f.mins)} before landing` : 'Longer than the flight left'], cta: 'Watch now' }));
+  const items: CrateItem[] = screen === 'Music'
+    ? ALBUMS.map(a => ({ id: a.id, art: a.art, title: a.title, sub: `${a.artist} · ${a.year}`, tags: [String(a.year), a.genre, 'Lossless'],
+        facts: [['Artist', a.artist], ['Label', a.label], ['Released', String(a.year)], ['Length', fmtSecs(a.tracks.reduce((t, x) => t + x.secs, 0))]],
+        notes: [`${a.tracks.length} tracks from ${a.artist} on ${a.label}. Best enjoyed with noise-cancelling on, somewhere over the Atlantic.`, ...a.tracks.map(t => `${t.n}. ${t.title}   ${fmtSecs(t.secs)}`)], cta: 'Play record' }))
+    : FILMS.map(f => ({ id: f.id, art: f.art, title: f.title, sub: `${f.director} · ${f.year}`, tags: [f.rating, f.genre, fmtMins(f.mins)],
+        facts: [['Director', f.director], ['Runtime', fmtMins(f.mins)], ['Rating', f.rating], ['Fits flight', f.mins < LEFT - 40 ? `Ends ${fmtMins(LEFT - f.mins)} before landing` : 'Longer than time left']],
+        notes: [f.synopsis, ...f.cast], cta: 'Watch now' }));
 
   const local = (r: DOMRect | undefined, cx?: number, cy?: number) => ({
     x: r && cx != null ? cx - r.left : (r?.width ?? 380) / 2,
@@ -68,7 +69,7 @@ export default function HandsetBasic() {
     const p = local(screenRef.current?.getBoundingClientRect(), cx, cy);
     setWave({ ...p, color: LIGHT[to] ? BG.light : BG.dark, key: Date.now() });
     buzz(14);
-    setTimeout(() => { setScreen(to); setIdx(0); setOpen(false); setFlipped(false); }, 560);
+    setTimeout(() => { setScreen(to); setIdx(0); }, 560);
     setTimeout(() => setWave(null), 1100);
   }, [screen, wave]);
 
@@ -76,7 +77,7 @@ export default function HandsetBasic() {
     const n = SCREENS.indexOf(screen) + dir;
     if (n >= 0 && n < SCREENS.length) go(SCREENS[n], cx, cy);
   };
-  const move = (dir: number) => setIdx(i => { const n = clamp(i + dir, 0, items.length - 1); if (n !== i) { buzz(); setFlipped(false); } return n; });
+  const move = (dir: number) => setIdx(i => { const n = clamp(i + dir, 0, items.length - 1); if (n !== i) buzz(); return n; });
 
   function callCrew(e: React.MouseEvent) {
     e.stopPropagation();
@@ -110,45 +111,12 @@ export default function HandsetBasic() {
     base.current = null; setNeedsPerm(false); buzz(20);
   }
 
-  // ---- crate gestures: 1 finger = swipe through, 2 fingers = pinch open/close
-  const dist = (m: Map<number, { x: number; y: number }>) => { const [a, b] = [...m.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  const cDown = (e: React.PointerEvent) => {
-    e.stopPropagation();
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-    const c = crate.current;
-    c.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (c.pts.size === 1) { c.x = e.clientX; c.y = e.clientY; c.moved = 0; }
-    if (c.pts.size === 2) c.d0 = dist(c.pts);
-  };
-  const cMove = (e: React.PointerEvent) => {
-    const c = crate.current;
-    if (!c.pts.has(e.pointerId)) return;
-    c.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (c.pts.size === 2) {
-      const d = dist(c.pts);
-      if (!open && d - c.d0 > 50) { setOpen(true); buzz(25); c.d0 = d; c.moved++; }
-      if (open && c.d0 - d > 50) { setOpen(false); setFlipped(false); buzz(15); c.d0 = d; c.moved++; }
-      return;
-    }
-    const step = open ? 70 : 36;
-    const delta = open ? e.clientX - c.x : e.clientY - c.y;
-    if (Math.abs(delta) > step) { move(delta < 0 ? 1 : -1); if (open) c.x = e.clientX; else c.y = e.clientY; c.moved++; }
-  };
-  const cUp = (e: React.PointerEvent) => {
-    e.stopPropagation();
-    const c = crate.current;
-    const wasSingle = c.pts.size === 1;
-    c.pts.delete(e.pointerId);
-    if (wasSingle && c.moved === 0) { if (!open) { setOpen(true); buzz(20); } else setFlipped(f => !f); }
-  };
-
   const par = (k: number) => `translate3d(${tilt.y * k * 0.5}px, ${tilt.x * k}px, 0)`;
   const cur = items[idx];
   const plane = bez(PROGRESS);
   const arcPath = `M${A.x},${A.y} Q${C.x},${C.y} ${B.x},${B.y}`;
   const nextMoment = MOMENTS.find(m => m.t > PROGRESS);
   const film = FILMS.find(f => f.mins < LEFT - 60) ?? FILMS[0];
-  const coverSpin = clamp(tilt.y * 3, -180, 180) + (flipped ? 180 : 0);
 
   return (
     <main className={s.page}>
@@ -227,44 +195,10 @@ export default function HandsetBasic() {
             {(screen === 'Music' || screen === 'Movies') && (
               <>
                 <header className={s.top}>
-                  <div className={s.eyebrow}>{open ? 'Tilt to turn · tap to flip · pinch to close' : 'Swipe the edges · pinch to open'}</div>
+                  <div className={s.eyebrow}>{screen === 'Music' ? 'Your crate · ' + items.length + ' records' : 'Tonight’s shelf · ' + items.length + ' titles'}</div>
                   <h2 className={s.title}><b>{screen}</b></h2>
                 </header>
-                <div className={`${s.crate} ${open ? s.crateOpen : ''}`} onPointerDown={cDown} onPointerMove={cMove} onPointerUp={cUp} onPointerCancel={cUp}
-                  onWheel={e => { if (Math.abs(e.deltaY) > 14) move(e.deltaY > 0 ? 1 : -1); }}>
-                  {items.map((it, i) => {
-                    const d = i - idx;
-                    if (Math.abs(d) > 7) return null;
-                    if (open) {
-                      if (Math.abs(d) > 1) return null;
-                      const t = d === 0
-                        ? `translateZ(0) rotateY(${coverSpin}deg)`
-                        : `translateX(${d * 230}px) translateZ(-160px) rotateY(${-d * 50}deg)`;
-                      return (
-                        <div key={it.id} className={s.card3d} style={{ transform: t, opacity: d === 0 ? 1 : 0.4 }}>
-                          <div className={s.face} style={{ backgroundImage: `url(${it.art})` }}><span className={s.glare} style={{ opacity: 0.15 + Math.abs(tilt.y) / 120 }} /></div>
-                          <div className={`${s.face} ${s.back}`}>
-                            <b>{it.title}</b><em>{it.sub}</em>
-                            {it.back.map((l, k) => <p key={k}>{l}</p>)}
-                            <span className={s.play}>{it.cta}</span>
-                          </div>
-                        </div>
-                      );
-                    }
-                    // closed: only the top edge of each sleeve shows
-                    const y = d < 0 ? d * 10 - 30 : d === 0 ? 0 : 70 + d * 34;
-                    return (
-                      <div key={it.id} className={s.edge}
-                        style={{ transform: `translateY(${y}px) translateZ(${d === 0 ? 40 : -Math.abs(d) * 18}px) rotateX(${d === 0 ? -8 : -62}deg)`, zIndex: 100 - Math.abs(d), opacity: d < -2 ? 0 : 1, backgroundImage: `url(${it.art})` }}>
-                        <span className={s.edgeLbl}>{it.title}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className={s.caption} key={cur?.id}>
-                  <div className={s.capTitle}>{cur?.title}</div>
-                  <div className={s.capSub}>{cur?.sub} · {idx + 1}/{items.length}</div>
-                </div>
+                <Crate items={items} tilt={tilt} kind={screen} />
               </>
             )}
 

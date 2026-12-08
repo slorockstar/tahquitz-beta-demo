@@ -1,0 +1,65 @@
+.wrap { position: relative; flex: 1; display: flex; flex-direction: column; }
+.stage { position: relative; height: 300px; margin-top: 18px; perspective: 1000px; perspective-origin: 50% 40%; transform-style: preserve-3d; touch-action: none; cursor: grab; }
+.stage:active { cursor: grabbing; }
+
+.sleeve {
+  position: absolute; left: 50%; top: 40px; height: 190px;
+  transform-style: preserve-3d;
+  transition: transform .55s cubic-bezier(.2, .9, .25, 1.08), width .55s cubic-bezier(.2, .9, .25, 1.08), margin .55s cubic-bezier(.2, .9, .25, 1.08), opacity .4s;
+  will-change: transform;
+}
+/* spine = the cover's colour stretched into a strip, title running vertically */
+.spine, .cover { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: opacity .45s; }
+.spine {
+  background-image: linear-gradient(90deg, rgba(0,0,0,.28), rgba(255,255,255,.12) 45%, rgba(0,0,0,.3)), var(--art);
+  background-size: 100% 100%, 3000% 120%; background-position: center, 50% 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; padding-top: 10px; overflow: hidden;
+  box-shadow: inset -1px 0 0 rgba(0,0,0,.25);
+}
+.spine b, .spine i { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: 9px; letter-spacing: .06em; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); font-style: normal; }
+.spine i { opacity: .7; font-weight: 400; }
+.cover { background: var(--art) center / cover; border-radius: 4px; opacity: 0; box-shadow: 0 30px 50px -20px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.12); }
+.cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,.35), transparent 40%); mix-blend-mode: screen; border-radius: inherit; }
+
+.fan .cover, .detail .cover { opacity: 1; }
+.fan .spine, .detail .spine { opacity: 0; }
+.detail .sleeve.cur { top: 0; height: 200px; width: 200px !important; margin-left: -150px !important; }
+
+/* the disc sliding out of the sleeve */
+.disc {
+  position: absolute; top: 6px; left: 30%; width: 188px; height: 188px; border-radius: 50%; z-index: -1;
+  background:
+    radial-gradient(circle, #e9e2d0 0 9%, #111 9.5% 30%, transparent 30.5%),
+    repeating-radial-gradient(circle, #151515 0 1px, #1f1f1f 1px 3px);
+  box-shadow: 0 20px 40px -10px rgba(0,0,0,.6);
+  transform: translateZ(-2px);
+  animation: slideOut .9s .15s cubic-bezier(.2, .9, .25, 1.1) forwards, spin 4s 1s linear infinite;
+}
+.disc::before { content: ''; position: absolute; inset: 34%; border-radius: 50%; background: var(--art) center / cover; box-shadow: 0 0 0 2px #0a0a0a; }
+.disc::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 30deg, transparent, rgba(255,255,255,.18), transparent 25%, transparent 50%, rgba(255,255,255,.12), transparent 75%); }
+.discSilver { background: radial-gradient(circle, #fff 0 9%, transparent 9.5%), conic-gradient(#cfd8e6, #9fb4d6, #e8eef8, #b9c7e2, #f4e6f0, #cfd8e6); }
+@keyframes slideOut { from { left: 0; } to { left: 46%; } }
+@keyframes spin { from { transform: translateZ(-2px) rotate(0); } to { transform: translateZ(-2px) rotate(360deg); } }
+
+.caption { text-align: center; padding: 0 30px 96px; animation: fadeUp .4s ease both; }
+.cTitle { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.cSub { font-size: 13px; letter-spacing: .04em; color: var(--sub); opacity: .7; margin-top: 6px; }
+
+.info { padding: 0 26px 96px; margin-top: -60px; animation: fadeUp .55s .2s cubic-bezier(.2, .9, .25, 1.1) both; }
+.dTitle { font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+.dSub { font-size: 15px; color: var(--sub); opacity: .75; margin-top: 2px; }
+.tags { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.tags span { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; padding: 4px 9px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); }
+.tabs { display: flex; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.tabs button { flex: 1; border: 0; background: none; font: inherit; font-size: 13px; padding: 8px 0; border-radius: 999px; color: var(--fg); opacity: .6; cursor: pointer; transition: background .3s, color .3s, opacity .3s; }
+.tabs .tabOn { background: var(--fg); color: var(--bg2); opacity: 1; }
+.panel { margin-top: 12px; font-size: 14px; line-height: 1.45; min-height: 88px; animation: fadeUp .35s ease both; }
+.panel p { margin: 0; opacity: .85; }
+.row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--fg) 10%, transparent); }
+.row span { opacity: .7; }
+.actions { display: flex; gap: 10px; margin-top: 14px; }
+.primary, .ghost { border: 0; border-radius: 999px; padding: 12px 18px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.primary { background: var(--sun, #ffad00); color: #05164d; flex: 1; }
+.ghost { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+.primary:active, .ghost:active { transform: scale(.95); }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } }
