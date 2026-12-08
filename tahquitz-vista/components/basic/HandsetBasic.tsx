@@ -9,6 +9,7 @@ import { fmtMins, fmtSecs } from '@/components/dashboard/firstLibrary';
 import { B_ALBUMS as ALBUMS, B_FILMS as FILMS } from './basicLibrary';
 import Crate, { type CrateItem } from './Crate';
 import Seat from './Seat';
+import Globe from './Globe';
 
 type Tilt = { x: number; y: number };
 type Screen = 'Journey' | 'Music' | 'Movies' | 'Light' | 'Seat';
@@ -24,10 +25,10 @@ const TOTAL = 520; // minutes FRA → JFK
 const PROGRESS = 0.42;
 const LEFT = Math.round(TOTAL * (1 - PROGRESS));
 const MOMENTS = [
-  { t: 0.16, label: 'Dinner', icon: '◐' },
-  { t: 0.44, label: 'Movie window', icon: '▶' },
-  { t: 0.62, label: 'Rest', icon: '☾' },
-  { t: 0.86, label: 'Breakfast', icon: '◑' },
+  { t: 0.16, label: 'Dinner', icon: '◐', detail: ['Seared sea bass, saffron risotto', 'Braised short rib, root vegetables', 'Wild mushroom tart (V)'] },
+  { t: 0.44, label: 'Movie window', icon: '▶', detail: ['Three hours of smooth air ahead', 'The perfect moment for a feature film'] },
+  { t: 0.62, label: 'Rest', icon: '☾', detail: ['Cabin lights dim, shades lower', 'Crew stay quiet unless you call'] },
+  { t: 0.86, label: 'Breakfast', icon: '◑', detail: ['Warm croissant & berries', 'Eggs Florentine', 'Fresh coffee or tea'] },
 ];
 const A = { x: 300, y: 196 }, C = { x: 170, y: 30 }, B = { x: 40, y: 196 };
 const bez = (t: number) => ({
@@ -43,10 +44,26 @@ const MOOD: Record<Screen, [string, string]> = {
 };
 const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 const KM = 6200;
+const BELOW: [number, string][] = [[0, 'Germany'], [0.08, 'Belgium'], [0.13, 'the English Channel'], [0.19, 'Ireland'], [0.28, 'the North Atlantic'], [0.5, 'the sea south of Greenland'], [0.64, 'the Labrador Sea'], [0.77, 'Newfoundland'], [0.87, 'Nova Scotia'], [0.95, 'Long Island']];
+const belowAt = (p: number) => [...BELOW].reverse().find(b => p >= b[0])![1];
+const localAt = (p: number) => { const lon = 8.57 + (-73.78 - 8.57) * p; const d = new Date(Date.now() + (lon / 15) * 3600e3); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
 const STARS = Array.from({ length: 26 }, (_, i) => ({ x: (i * 73) % 340, y: (i * 131) % 230, r: ((i * 7) % 3) * 0.4 + 0.4, d: (i % 7) * 0.6 }));
 
 
 export default function HandsetBasic() {
+  const [progress, setProgress] = useState(0.42);
+  const PROGRESS = progress;
+  const LEFT = Math.round(TOTAL * (1 - progress));
+  const [peek, setPeek] = useState<{ i: number; x: number; y: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [pull, setPull] = useState(0);
+  const pullRef = useRef<{ y: number } | null>(null);
+  const [calm, setCalm] = useState(false);
+  const [seatPreset, setSeatPreset] = useState<string | undefined>(undefined);
+  const [wake, setWake] = useState<null | 'rise' | 'chosen'>(null);
+  const [breakfast, setBreakfast] = useState('');
+  const [arrived, setArrived] = useState(false);
+  const [demo, setDemo] = useState(false);
   const [tilt, setTilt] = useState<Tilt>({ x: 0, y: 0 });
   const [needsPerm, setNeedsPerm] = useState(false);
   const [screen, setScreen] = useState<Screen>('Journey');
@@ -161,8 +178,14 @@ export default function HandsetBasic() {
         <div
           ref={screenRef}
           className={`${s.screen} ${light ? s.light : ''}`}
-          onPointerDown={e => { swipe.current = { x: e.clientX, y: e.clientY }; }}
+          onPointerDown={e => {
+            swipe.current = { x: e.clientX, y: e.clientY };
+            const r = screenRef.current!.getBoundingClientRect();
+            if (e.clientY - r.top < 150 && !calm) { pullRef.current = { y: e.clientY }; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); }
+          }}
+          onPointerMove={e => { if (pullRef.current) { const v = Math.max(0, e.clientY - pullRef.current.y); setPull(v); if (v > 140 && pull <= 140) buzz(20); } }}
           onPointerUp={e => {
+            if (pullRef.current) { pullRef.current = null; if (pull > 140) { setCalm(true); setLightLvl(0); setSeatPreset('Bed'); buzz([20, 80, 30] as any); } setPull(0); }
             const d = swipe.current; swipe.current = null; if (!d) return;
             const dx = e.clientX - d.x;
             if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - d.y)) step(dx < 0 ? 1 : -1, e.clientX, e.clientY);
@@ -182,29 +205,12 @@ export default function HandsetBasic() {
                 <header className={s.top}>
                   <div className={s.eyebrow}>{greet()}, Michael</div>
                   <h2 className={s.title}><b>{fmtMins(LEFT)}</b><br />until New York</h2>
-                  <p className={s.whisper}>The sun is setting behind you. Somewhere below, Greenland.</p>
+                  <p className={s.whisper}>Pinch the globe to see what’s below you. Hold a moment to peek.</p>
                 </header>
-                <div className={s.map} style={{ transform: par(0.3) }}>
-                  <svg viewBox="0 0 340 240" className={s.mapSvg}>
-                    <defs>
-                      <linearGradient id="trail" x1="1" x2="0"><stop offset="0" stopColor="#8fc0ff" stopOpacity=".2" /><stop offset="1" stopColor="#ffffff" /></linearGradient>
-                    </defs>
-                    <g style={{ transform: par(-0.6) }}>
-                      {STARS.map((st, i) => <circle key={i} cx={st.x} cy={st.y} r={st.r} className={s.star} style={{ animationDelay: `${st.d}s` }} />)}
-                    </g>
-                    <path d={arcPath} className={s.arcFuture} />
-                    <path d={arcPath} className={s.arcPast} pathLength={1} style={{ strokeDasharray: `${PROGRESS} 1` }} stroke="url(#trail)" />
-                    {MOMENTS.map(m => { const p = bez(m.t); const past = m.t < PROGRESS; return (
-                      <g key={m.label} opacity={past ? 0.35 : 1}>
-                        <circle cx={p.x} cy={p.y} r={4} className={s.moment} />
-                        <text x={p.x} y={p.y - 12} className={s.momentLbl}>{m.label}</text>
-                      </g>); })}
-                    {[{ ...A, c: 'FRA' }, { ...B, c: 'JFK' }].map(a => (
-                      <g key={a.c}><circle cx={a.x} cy={a.y} r={5} className={s.port} /><text x={a.x} y={a.y + 22} className={s.portLbl}>{a.c}</text></g>
-                    ))}
-                    <circle cx={plane.x} cy={plane.y} r={14} className={s.planeHalo} />
-                    <circle cx={plane.x} cy={plane.y} r={6} className={s.plane} />
-                  </svg>
+                <div className={s.globe}>
+                  <Globe progress={progress} tilt={tilt} moments={MOMENTS} onZoom={setZoom}
+                    onPeek={(i, x, y) => { if (i == null) return setPeek(null); const r = screenRef.current!.getBoundingClientRect(); setPeek({ i, x: (x ?? 0) - r.left, y: (y ?? 0) - r.top }); }} />
+                  <div className={`${s.below} ${zoom > 2.2 ? s.belowOn : ''}`}>Below you · <b>{belowAt(progress)}</b> · {localAt(progress)} local</div>
                 </div>
                 <div className={s.stats}>
                   <div><b>{Math.round(PROGRESS * 100)}%</b><span>flown</span></div>
@@ -264,7 +270,7 @@ export default function HandsetBasic() {
               </>
             )}
 
-            {screen === 'Seat' && <Seat tilt={tilt} />}
+            {screen === 'Seat' && <Seat tilt={tilt} preset={seatPreset} />}
           </div>
 
           <nav className={s.dots}>
@@ -287,6 +293,78 @@ export default function HandsetBasic() {
               <svg viewBox="0 0 36 36" className={s.toastRing}><circle cx="18" cy="18" r="15" pathLength={1} /></svg>
               <div><b>Anna is on her way</b><span>About 2 minutes · seat 2A</span></div>
               <button id="crew-cancel" onClick={() => { setCrew(false); buzz(); }}>No longer needed</button>
+            </div>
+          )}
+
+          {/* pull-to-calm: a liquid drop stretches from the top */}
+          {pull > 0 && (
+            <div className={s.pull} style={{ ['--p' as any]: Math.min(1, pull / 140) }}>
+              <span className={s.pullDrop} style={{ height: 40 + Math.min(pull, 200) * 0.8 }} />
+              <span className={s.pullLbl}>{pull > 140 ? 'Release to rest' : 'Pull to rest'}</span>
+            </div>
+          )}
+
+          {peek && (() => { const m = MOMENTS[peek.i]; const W = 260; const x = Math.max(16, Math.min(peek.x - W / 2, 380 - W - 16)); return (
+            <div className={s.peek} style={{ left: x, top: Math.max(70, peek.y - 190), width: W }}>
+              <div className={s.peekHead}><span className={s.cardIcon}>{m.icon}</span><div><b>{m.label}</b><span>in {fmtMins(Math.max(0, Math.round((m.t - PROGRESS) * TOTAL)))} · {belowAt(m.t)}</span></div></div>
+              {m.detail.map(d => <p key={d}>{d}</p>)}
+            </div>); })()}
+
+          {calm && (
+            <div className={s.calmOverlay} onPointerDown={e => e.stopPropagation()} onClick={() => { setCalm(false); setLightLvl(0.4); buzz(); }}>
+              <span className={s.calmOrb} />
+              <h3>Rest well, Michael.</h3>
+              <p>Lights off · shades down · seat going flat<br />Crew won’t disturb you. We’ll wake you 40 min before landing.</p>
+              <span className={s.calmHint}>Tap anywhere to wake</span>
+            </div>
+          )}
+
+          {wake && (
+            <div className={s.wake} onPointerDown={e => e.stopPropagation()}>
+              <span className={s.wakeSun} />
+              <div className={s.wakeBody}>
+                <div className={s.eyebrow}>40 min to New York · {localAt(0.92)} local</div>
+                <h3>Good morning,<br /><b>Michael.</b></h3>
+                {wake === 'rise' ? (
+                  <>
+                    <p>Your seat is rising gently. What would you like for breakfast?</p>
+                    <div className={s.chips}>
+                      {['Continental', 'Eggs Florentine', 'Just coffee'].map(b => <button key={b} className={s.chip} onClick={() => { setBreakfast(b); setWake('chosen'); buzz(16); }}>{b}</button>)}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p><b>{breakfast}</b> — lovely. It’ll be with you in about 10 minutes.</p>
+                    <button className={`${s.chip} ${s.chipOn}`} onClick={() => { setWake(null); setProgress(0.92); setLightLvl(0.55); setSeatPreset('Take-off'); go('Journey'); }}>Continue</button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {arrived && (
+            <div className={s.arrive} onPointerDown={e => e.stopPropagation()}>
+              <div className={s.arriveRing}><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" pathLength={1} /></svg><b>JFK</b></div>
+              <div className={s.eyebrow}>Landed · {localAt(1)} local · 21°C, clear</div>
+              <h3>Welcome to<br /><b>New York.</b></h3>
+              <div className={s.arriveGrid}>
+                <div><b>B32</b><span>Gate</span></div><div><b>Belt 6</b><span>Baggage</span></div><div><b>16:10</b><span>BOS · T4 · 8 min walk</span></div>
+              </div>
+              <div className={s.memory}>
+                <span>Your flight</span>
+                <p><b>{KM.toLocaleString()} km</b> over the Atlantic · watched <b>{film.title}</b> · played <b>{ALBUMS[0].title}</b> · flew past a sunset over Greenland.</p>
+              </div>
+              <button className={`${s.chip} ${s.chipOn}`} onClick={() => { setArrived(false); setProgress(0.42); buzz(); }}>Thank you</button>
+            </div>
+          )}
+
+          {/* demo moments */}
+          <button id="demo-toggle" className={s.demoBtn} onPointerDown={e => e.stopPropagation()} onClick={() => setDemo(d => !d)} aria-label="Demo moments">◎</button>
+          {demo && (
+            <div className={s.demoSheet} onPointerDown={e => e.stopPropagation()}>
+              <button className={s.chip} onClick={() => { setDemo(false); setBumpy(true); setTimeout(() => setBumpy(false), 20000); go('Journey'); }}>Bumpy air</button>
+              <button className={s.chip} onClick={() => { setDemo(false); setWake('rise'); setSeatPreset('Relax'); buzz(30); }}>Wake-up</button>
+              <button className={s.chip} onClick={() => { setDemo(false); setProgress(1); setArrived(true); buzz([30, 60, 30] as any); }}>Arrival</button>
             </div>
           )}
 

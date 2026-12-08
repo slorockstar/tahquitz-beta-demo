@@ -33,15 +33,16 @@ function geo(p: Pose) {
   return { H, B, Hd, K, L, F };
 }
 
-export default function Seat({ tilt }: { tilt: { x: number; y: number } }) {
-  const [target, setTarget] = useState<Pose>(STATES[1].p);
+export default function Seat({ tilt, preset }: { tilt: { x: number; y: number }; preset?: string }) {
+  const start0 = (STATES.find(x => x.n === preset) ?? STATES[1]).p;
+  const [target, setTarget] = useState<Pose>(start0);
   const [pose, setPose] = useState<Pose>(STATES[1].p);
   const [part, setPart] = useState<Part>('back');
   const [massage, setMassage] = useState(false);
   const drag = useRef<{ y: number; v: number; k: Part } | null>(null);
 
   // M3 Expressive spatial spring (damping 0.8, stiffness 380) drives every joint — a touch of overshoot, then settles
-  const poseRef = useRef<Pose>(STATES[1].p);
+  const poseRef = useRef<Pose>(STATES[1].p); // starts from Relax so a preset visibly springs into place
   const vel = useRef<Pose>({ head: 0, back: 0, seat: 0, leg: 0, foot: 0 });
   useEffect(() => {
     let raf = 0, last = performance.now();

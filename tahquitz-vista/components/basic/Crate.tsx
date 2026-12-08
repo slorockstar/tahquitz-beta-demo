@@ -17,6 +17,8 @@ export default function Crate({ items, tilt, kind, wide = false }: { items: Crat
   const [pos, setPos] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [tab, setTab] = useState(0);
+  const [peek, setPeek] = useState(false);
+  const press = useRef<any>(0);
   const g = useRef({ pts: new Map<number, { x: number; y: number }>(), d0: 0, x: 0, p0: 0, moved: 0, v: 0, t: 0 });
   const raf = useRef(0);
   const lastTick = useRef(0);
@@ -49,8 +51,9 @@ export default function Crate({ items, tilt, kind, wide = false }: { items: Crat
     const c = g.current;
     c.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     cancelAnimationFrame(raf.current);
-    if (c.pts.size === 1) { c.x = e.clientX; c.p0 = pos; c.moved = 0; c.v = 0; c.t = performance.now(); setDragging(true); }
-    if (c.pts.size === 2) c.d0 = dist();
+    if (c.pts.size === 1) { c.x = e.clientX; c.p0 = pos; c.moved = 0; c.v = 0; c.t = performance.now(); setDragging(true);
+      clearTimeout(press.current); if (mode !== 'detail') press.current = setTimeout(() => { if (c.moved < 2) { setPeek(true); buzz(18); } }, 430); }
+    if (c.pts.size === 2) { c.d0 = dist(); clearTimeout(press.current); }
   };
   const move = (e: React.PointerEvent) => {
     const c = g.current;
@@ -63,7 +66,7 @@ export default function Crate({ items, tilt, kind, wide = false }: { items: Crat
       else if (c.d0 - d > 40) { if (mode === 'detail') setMode('fan'); else if (mode === 'fan') setMode('spines'); buzz(14); c.d0 = d; c.moved = 99; }
       return;
     }
-    if (mode === 'detail') return;
+    if (mode === 'detail' || peek) return;
     const dx = e.clientX - c.x;
     if (Math.abs(dx) > 4) c.moved++;
     const now = performance.now();
@@ -76,8 +79,10 @@ export default function Crate({ items, tilt, kind, wide = false }: { items: Crat
     const c = g.current;
     const single = c.pts.size === 1;
     c.pts.delete(e.pointerId);
+    clearTimeout(press.current);
     if (c.pts.size) return;
     setDragging(false);
+    if (peek) { setPeek(false); return; }
     if (single && c.moved < 2) {
       // tap
       if (mode === 'spines') { if (hit != null) setPos(hit); setMode('fan'); buzz(18); }
@@ -119,11 +124,32 @@ export default function Crate({ items, tilt, kind, wide = false }: { items: Crat
               style={{ transform: t, zIndex: z, opacity: op, width: w, marginLeft: -w / 2, transition: dragging ? 'none' : undefined, ['--art' as any]: `url("${it.art}")` }}>
               <span className={s.spine}><b>{it.title}</b><i>{it.sub.split(' · ')[0]}</i></span>
               <span className={s.cover} />
-              {mode === 'detail' && isCur && <span className={`${s.disc} ${kind === 'Movies' ? s.discSilver : ''}`} />}
+              {mode === 'detail' && isCur && kind === 'Music' && <span className={s.disc} />}
+              {mode === 'detail' && isCur && kind === 'Movies' && (
+                <span className={s.reelWrap}>
+                  <span className={s.leader} />
+                  <span className={s.reel}>
+                    {[0, 1, 2, 3, 4, 5].map(k => <i key={k} className={s.hole} style={{ transform: `rotate(${k * 60}deg) translateY(-54px)` }} />)}
+                    <b className={s.hub} />
+                  </span>
+                </span>
+              )}
+              {mode === 'detail' && isCur && kind === 'Movies' && <span className={s.filmFx}><em>▶ PLAY</em><em>{'00:00:' + String(Math.floor(Date.now() / 1000) % 60).padStart(2, '0')}</em></span>}
             </div>
           );
         })}
       </div>
+
+      {peek && cur && (
+        <div className={s.peek}>
+          <div className={s.peekArt} style={{ backgroundImage: `url("${cur.art}")` }} />
+          <div className={s.peekInfo}>
+            <span className={s.eq}>{[0, 1, 2, 3].map(k => <i key={k} style={{ animationDelay: `${k * 0.15}s` }} />)}</span>
+            <div><b>{kind === 'Music' ? 'Previewing' : 'Trailer'}</b> · {kind === 'Music' ? cur.notes[1]?.replace(/^\d+\.\s*/, '').split('   ')[0] : cur.title}</div>
+          </div>
+          <span className={s.peekBar} />
+        </div>
+      )}
 
       {mode === 'detail' && cur ? (
         <div className={s.info} key={cur.id} onPointerDown={e => e.stopPropagation()}>
