@@ -314,3 +314,11 @@
   color: #fff; font: inherit; font-size: 12px; font-weight: 700; text-align: left; box-shadow: inset 0 -40px 30px -20px rgba(0,0,0,.5);
   transition: transform var(--dur-spatial-fast) var(--ease-spatial-fast), box-shadow var(--dur-effects) var(--ease-effects); }
 .styleOn { transform: translateY(-4px); box-shadow: inset 0 -40px 30px -20px rgba(0,0,0,.5), 0 0 0 3px var(--fg); }
+
+/* compressing title on media screens */
+.top { transition: padding var(--dur-spatial) var(--ease-spatial); }
+.top .title { transition: font-size var(--dur-spatial) var(--ease-spatial), margin var(--dur-spatial) var(--ease-spatial); }
+.top .eyebrow { max-height: 20px; transition: max-height var(--dur-spatial) var(--ease-spatial), opacity var(--dur-effects-fast) var(--ease-effects-fast); }
+.topCompact { padding-top: 20px; padding-left: 64px; }
+.topCompact .eyebrow { max-height: 0; opacity: 0; overflow: hidden; }
+.topCompact .title { font-size: 22px; margin-top: 0; }

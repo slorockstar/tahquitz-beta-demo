@@ -12,7 +12,7 @@ type Mode = 'spines' | 'fan' | 'detail';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const buzz = (ms = 8) => { try { navigator.vibrate?.(ms); } catch {} };
 
-export default function Crate({ items, tilt, kind, wide = false, onPlay }: { items: CrateItem[]; tilt: { x: number; y: number }; kind: 'Music' | 'Movies'; wide?: boolean; onPlay?: (i: number) => void }) {
+export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompact }: { items: CrateItem[]; tilt: { x: number; y: number }; kind: 'Music' | 'Movies'; wide?: boolean; onPlay?: (i: number) => void; onCompact?: (v: boolean) => void }) {
   const [mode, setMode] = useState<Mode>('spines');
   const [pos, setPos] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -31,6 +31,9 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay }: { ite
   // tick haptic as each sleeve passes the centre
   useEffect(() => { if (idx !== lastTick.current) { lastTick.current = idx; buzz(4); } }, [idx]);
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  // once you start digging, the screen title compresses to give the crate more room
+  const active = mode !== 'spines' || pos > 0.5;
+  useEffect(() => { onCompact?.(active); }, [active]); // eslint-disable-line
 
   const glide = (from: number, v: number) => {
     cancelAnimationFrame(raf.current);
