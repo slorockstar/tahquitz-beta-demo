@@ -10,7 +10,7 @@ import { B_ALBUMS as ALBUMS, B_FILMS as FILMS } from './basicLibrary';
 import Crate, { type CrateItem } from './Crate';
 import Seat from './Seat';
 import Orbit from './Orbit';
-import Globe from './Globe';
+import Globe from './StarSphere';
 import NowPlaying, { type NP, vibeFrom, durOf } from './NowPlaying';
 
 type Tilt = { x: number; y: number };
@@ -241,7 +241,7 @@ export default function HandsetBasic() {
                 <header className={`${s.top} ${s.sticky} ${compact ? s.topCompact : ''}`}>
                   <div className={s.eyebrow}>{greet()}, Michael</div>
                   <h2 className={s.title}><b>{fmtMins(LEFT)}</b><br />until New York</h2>
-                  <p className={s.whisper}>Pinch the globe to see what’s below you. Hold a moment to peek.</p>
+                  <p className={s.whisper}>Touch the stars. Pinch to dive in, hold a gold moment to peek.</p>
                 </header>
                 <div className={s.globe}>
                   <Globe progress={progress} tilt={tilt} moments={MOMENTS} onZoom={setZoom}

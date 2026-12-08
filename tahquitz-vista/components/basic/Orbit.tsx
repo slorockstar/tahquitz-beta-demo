@@ -15,9 +15,9 @@ const label = (t: string) => (t === 'Journey' ? 'Flight' : t);
 type P<T> = { items: T[]; current: T; onGo: (t: T, x?: number, y?: number) => void; tilt: { x: number; y: number } };
 
 export default function Menu<T extends string>(p: P<T>) {
-  const [mode, setMode] = useState<'arc' | 'dots'>('arc');
-  useEffect(() => { const m = localStorage.getItem('basicMenu'); if (m === 'dots' || m === 'arc') setMode(m); }, []);
-  const flip = () => { const m = mode === 'arc' ? 'dots' : 'arc'; setMode(m); localStorage.setItem('basicMenu', m); buzz([6, 40, 10]); };
+  const [mode, setMode] = useState<'arc' | 'dots'>('dots');
+  useEffect(() => { const m = localStorage.getItem('basicMenu2'); if (m === 'dots' || m === 'arc') setMode(m); }, []);
+  const flip = () => { const m = mode === 'arc' ? 'dots' : 'arc'; setMode(m); localStorage.setItem('basicMenu2', m); buzz([6, 40, 10]); };
   return (
     <>
       <div className={s.menuWrap} key={mode}>{mode === 'arc' ? <Arc {...p} /> : <Dots {...p} />}</div>

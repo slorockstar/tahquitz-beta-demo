@@ -61,3 +61,9 @@
 .gooArc { filter: url(#goo-arc); }
 .gooArc .bub { left: -21px; top: -231px; width: 42px; height: 42px; }
 .gooArc .lens { width: 62px; height: 62px; top: 19px; }
+
+/* dots: active becomes a bouncy stretched pill (mockup 3) */
+.dHead { width: 34px; height: 16px; border-radius: 999px !important; transition: left .5s cubic-bezier(.25,1.9,.45,1), width .5s cubic-bezier(.25,1.9,.45,1); }
+.dTail { width: 14px; height: 14px; transition: left .85s cubic-bezier(.3,1.5,.5,1); }
+.dDot { width: 12px; height: 12px; opacity: .4; }
+.dotsNav:active .dHead { width: 42px; }
