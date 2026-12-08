@@ -1,35 +1,58 @@
-/* Half solar-system menu at the bottom: thumb-swipe the arc. */
-.orbit { position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: 150px; overflow: hidden; touch-action: none; cursor: grab;
-  border-radius: 0 0 44px 44px;
-  -webkit-mask-image: linear-gradient(180deg, transparent, #000 34%); mask-image: linear-gradient(180deg, transparent, #000 34%); }
+/* ---------- shared ---------- */
+.menuWrap { position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: 150px; pointer-events: none; animation: morphIn .7s cubic-bezier(.2,1.6,.4,1) both; }
+.menuWrap > * { pointer-events: auto; }
+@keyframes morphIn { from { opacity: 0; scale: .6 .2; translate: 0 40px; filter: blur(8px); } }
+.goo { position: absolute; inset: 0; filter: url(#goo); pointer-events: none; }
+
+.toggle { position: absolute; z-index: 7; right: 20px; bottom: 18px; width: 34px; height: 20px; border: 0; padding: 0; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--fg) 14%, transparent); transition: background .3s; }
+.toggle i { position: absolute; top: 8px; width: 4px; height: 4px; border-radius: 50%; background: var(--fg); opacity: .35; transition: transform .6s cubic-bezier(.3,1.6,.5,1), opacity .3s; }
+.toggle i:nth-of-type(1) { left: 7px; transform: translateY(3px); } .toggle i:nth-of-type(2) { left: 15px; transform: translateY(-2px); } .toggle i:nth-of-type(3) { left: 23px; transform: translateY(3px); }
+.toggleDots i { transform: none !important; }
+.tKnob { position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--fg); opacity: .9; transition: translate .6s cubic-bezier(.3,1.7,.5,1), scale .6s; }
+.toggleDots .tKnob { translate: 14px 0; }
+.toggle:active .tKnob { scale: 1.35 .8; }
+
+/* ---------- arc (liquid bubbles) ---------- */
+.arc { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; border-radius: 0 0 44px 44px;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 30%); mask-image: linear-gradient(180deg, transparent, #000 30%); }
 .drag { cursor: grabbing; }
-.sky { position: absolute; inset: 0; pointer-events: none; transition: transform .6s var(--ease-spatial); }
-.sky i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: var(--fg); opacity: .25; animation: twinkle 3s ease-in-out infinite; }
-@keyframes twinkle { 50% { opacity: .7; scale: 1.6; } }
-.sun { position: absolute; left: 50%; top: 210px; width: 200px; height: 200px; margin-left: -100px; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, rgba(255,190,90,.55), rgba(255,140,60,.18) 45%, transparent 70%); animation: breathe 6s ease-in-out infinite; }
-@keyframes breathe { 50% { scale: 1.12; opacity: .8; } }
-.ring { position: absolute; left: 50%; top: 50px; width: 420px; height: 420px; border-radius: 50%; pointer-events: none; transform-origin: 50% 50%;
-  border: 1px dashed color-mix(in srgb, var(--fg) 22%, transparent); transition: transform .7s var(--ease-spatial); }
-.ring2 { top: 100px; width: 320px; height: 320px; border-style: solid; border-color: color-mix(in srgb, var(--fg) 10%, transparent); }
-.drag .ring, .drag .arm, .drag .planet { transition: none; }
-.arm { position: absolute; left: 50%; top: 260px; width: 0; height: 0; transition: transform .75s var(--ease-spatial, cubic-bezier(.3,1.5,.5,1)); }
+.glow { position: absolute; left: 50%; top: 10px; width: 240px; height: 240px; margin-left: -120px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--fg) 16%, transparent), transparent 65%); animation: breathe 5s ease-in-out infinite; transition: transform .6s var(--ease-spatial); }
+@keyframes breathe { 50% { scale: 1.15; opacity: .7; } }
+.track { position: absolute; left: 50%; top: 50px; width: 420px; height: 420px; margin-left: -210px; border-radius: 50%; pointer-events: none;
+  border: 1.5px solid color-mix(in srgb, var(--fg) 12%, transparent); }
+.lens { position: absolute; left: 50%; top: 24px; width: 54px; height: 54px; border-radius: 50%; background: var(--fg); transform-origin: 50% 50%;
+  transition: transform .5s cubic-bezier(.3,1.8,.5,1); animation: lens 3.2s ease-in-out infinite; }
+@keyframes lens { 50% { border-radius: 46% 54% 52% 48%; } }
+.drag .lens { transition: transform .08s linear; }
+.arm { position: absolute; left: 50%; top: 260px; width: 0; height: 0; transition: transform .8s cubic-bezier(.3,1.45,.5,1); }
+.drag .arm { transition: none; }
 .slot { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.planet { position: absolute; left: -26px; top: -236px; width: 52px; height: 52px; border: 0; border-radius: 50%; padding: 0; cursor: pointer; font: inherit; color: var(--fg);
-  box-shadow: inset -8px -10px 16px rgba(0,0,0,.35), inset 6px 6px 12px rgba(255,255,255,.35), 0 10px 22px -8px rgba(0,0,0,.5);
-  transition: transform .75s var(--ease-spatial, cubic-bezier(.3,1.5,.5,1)), opacity .4s, box-shadow .4s; }
-.planet em { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); font-style: normal; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; opacity: 0; transition: opacity .3s; }
-.on { box-shadow: inset -8px -10px 16px rgba(0,0,0,.3), inset 6px 6px 12px rgba(255,255,255,.4), 0 0 0 3px color-mix(in srgb, var(--fg) 35%, transparent), 0 0 30px 4px rgba(255,190,90,.45); }
-.on em { opacity: .9; }
-.moon { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #e9edf2; opacity: 0;
-  box-shadow: 0 0 6px rgba(255,255,255,.6); }
-.on .moon { opacity: 1; animation: moon 4s linear infinite; }
-@keyframes moon { from { transform: rotate(0) translateX(38px); } to { transform: rotate(360deg) translateX(38px); } }
-.p0 { background: radial-gradient(circle at 35% 30%, #9fd3ff, #2a6fd6 55%, #0b2a6b); }           /* Flight: blue earth */
-.p1 { background: radial-gradient(circle at 35% 30%, #ffd59e, #ff8a3d 55%, #8a2c0d); }           /* Music: warm */
-.p2 { background: radial-gradient(circle at 35% 30%, #e7d0ff, #8a5cf0 55%, #2d1466); }           /* Movies: violet */
-.p3 { background: radial-gradient(circle at 35% 30%, #fff6c8, #ffc23d 55%, #a0620a); }           /* Light: sun-gold */
-.p4 { background: radial-gradient(circle at 35% 30%, #c8fff0, #3cc6a8 55%, #0b5546); }           /* Seat: teal */
-.p2::after { content: ''; position: absolute; left: -10px; right: -10px; top: 50%; height: 10px; margin-top: -5px; border-radius: 50%;
-  border: 2px solid rgba(255,255,255,.45); transform: rotate(-18deg); pointer-events: none; }      /* a ring planet */
-@media (prefers-reduced-motion: reduce) { .sky i, .sun, .on .moon { animation: none; } }
+.bub { position: absolute; left: -17px; top: -227px; width: 34px; height: 34px; border-radius: 50%; background: var(--fg);
+  transition: scale .55s cubic-bezier(.3,1.7,.5,1), translate .55s cubic-bezier(.3,1.7,.5,1); animation: float 3.6s ease-in-out infinite; }
+@keyframes float { 50% { transform: translate(2px, -4px); } }
+.hit { position: absolute; left: -26px; top: -236px; width: 52px; height: 52px; border: 0; border-radius: 50%; background: none; cursor: pointer; font: inherit; color: var(--fg); padding: 0;
+  transition: transform .8s cubic-bezier(.3,1.45,.5,1); }
+.drag .hit { transition: none; }
+.hit em { position: absolute; left: 50%; top: 62px; translate: -50% 0; font-style: normal; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap;
+  opacity: 0; scale: .6; transition: opacity .3s, scale .5s cubic-bezier(.3,1.8,.5,1); }
+.hitOn em { opacity: .85; scale: 1; }
+
+/* ---------- dots (liquid drop) ---------- */
+.dotsNav { position: absolute; left: 0; right: 0; bottom: 22px; height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; touch-action: none; cursor: pointer; }
+.dName { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--fg); opacity: .8; margin-bottom: 14px; animation: nameIn .45s cubic-bezier(.3,1.8,.5,1) both; }
+@keyframes nameIn { from { opacity: 0; translate: 0 8px; scale: .7; letter-spacing: .4em; } }
+.dRow { position: relative; height: 20px; }
+.dRow .goo { inset: -20px -30px; }
+.dRow .goo > * { position: absolute; top: 30px; border-radius: 50%; background: var(--fg); translate: -50% -50%; margin-left: 30px; }
+.dDot { width: 10px; height: 10px; opacity: .45; transition: scale .5s cubic-bezier(.3,1.8,.5,1); }
+.dHead { width: 18px; height: 18px; transition: left .38s cubic-bezier(.3,1.5,.5,1); }
+.dTail { width: 12px; height: 12px; transition: left .75s cubic-bezier(.3,1.25,.5,1); }
+.dFinger { width: 26px; height: 26px; animation: grow .3s cubic-bezier(.3,1.8,.5,1) both; }
+@keyframes grow { from { scale: 0; } }
+.dHit { position: absolute; top: -12px; width: 30px; height: 44px; margin-left: -15px; border: 0; background: none; cursor: pointer; }
+.dRipple { position: absolute; top: 10px; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid var(--fg); pointer-events: none; animation: ripple .7s ease-out forwards; }
+@keyframes ripple { to { scale: 3.2; opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) { .glow, .lens, .bub, .menuWrap { animation: none; } }
