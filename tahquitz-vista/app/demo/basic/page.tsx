@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import '@/app/motion-tokens.css';
 import HandsetBasic from '@/components/basic/HandsetBasic';
 
 export const metadata: Metadata = {

@@ -41,6 +41,8 @@ const MOOD: Record<Screen, [string, string]> = {
   Light: ['rgba(255,210,150,.2)', 'rgba(255,180,90,.4)'],
   Seat: ['rgba(110,140,255,.3)', 'rgba(40,60,160,.0)'],
 };
+const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
+const KM = 6200;
 const STARS = Array.from({ length: 26 }, (_, i) => ({ x: (i * 73) % 340, y: (i * 131) % 230, r: ((i * 7) % 3) * 0.4 + 0.4, d: (i % 7) * 0.6 }));
 
 
@@ -54,6 +56,7 @@ export default function HandsetBasic() {
   const [lightLvl, setLightLvl] = useState(0.6);
   const [warmth, setWarmth] = useState<'Warm' | 'Neutral' | 'Cool'>('Warm');
   const [land, setLand] = useState(false);
+  const [bumpy, setBumpy] = useState(false);
   const base = useRef<Tilt | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const knob = useRef<{ y: number; v: number } | null>(null);
@@ -99,6 +102,7 @@ export default function HandsetBasic() {
       setTimeout(() => setWave(null), 1100);
     }
   }
+  useEffect(() => { const a = setTimeout(() => { setBumpy(true); buzz([10, 40, 10] as any); }, 25000); const b = setTimeout(() => setBumpy(false), 45000); return () => { clearTimeout(a); clearTimeout(b); }; }, []);
   useEffect(() => { if (!crew) return; const t = setTimeout(() => setCrew(false), 12000); return () => clearTimeout(t); }, [crew]);
 
   useEffect(() => {
@@ -169,14 +173,14 @@ export default function HandsetBasic() {
 
           {/* crew call shortcut — always one tap away */}
           <button id="crew-call" className={`${s.crew} ${crew ? s.crewOn : ''}`} onPointerDown={e => e.stopPropagation()} onClick={callCrew} aria-pressed={crew}>
-            <span className={s.crewDot} />{crew ? 'Crew coming' : 'Crew'}
+            <span className={s.crewDot} />{crew ? 'Anna is coming' : 'Crew'}
           </button>
 
           <div className={s.content} key={screen}>
             {screen === 'Journey' && (
               <>
                 <header className={s.top}>
-                  <div className={s.eyebrow}>Good evening, Michael</div>
+                  <div className={s.eyebrow}>{greet()}, Michael</div>
                   <h2 className={s.title}><b>{fmtMins(LEFT)}</b><br />until New York</h2>
                   <p className={s.whisper}>The sun is setting behind you. Somewhere below, Greenland.</p>
                 </header>
@@ -208,6 +212,8 @@ export default function HandsetBasic() {
                   <div><b>14:05</b><span>lands, local</span></div>
                 </div>
                 <div className={s.cards}>
+                  {bumpy && <div className={`${s.card} ${s.calm}`}><span className={`${s.cardIcon} ${s.breath}`} /><div><b>A little bumpy for ~10 min.</b> Totally normal at this altitude — seatbelt on, breathe with the circle.</div></div>}
+                  {!bumpy && <div className={s.card}><span className={s.cardIcon}>✦</span><div>You’ve flown <b>{Math.round(KM * PROGRESS).toLocaleString()} km</b> so far — already farther than Frankfurt to Reykjavík.</div></div>}
                   {nextMoment && <div className={s.card}><span className={s.cardIcon}>{nextMoment.icon}</span><div><b>{nextMoment.label}</b> in {fmtMins(Math.round((nextMoment.t - PROGRESS) * TOTAL))}</div></div>}
                   <button id="suggest-film" className={`${s.card} ${s.cardCta}`} onPointerDown={e => e.stopPropagation()} onClick={e => go('Movies', e.clientX, e.clientY)}>
                     <span className={s.cardIcon}>▶</span>
@@ -273,6 +279,14 @@ export default function HandsetBasic() {
           {wave && (
             <div className={s.wave} key={wave.key} style={{ ['--wc' as any]: wave.color }}>
               {[0, 1, 2, 3, 4].map(i => <span key={i} className={s.waveBall} style={{ left: wave.x + (i - 2) * 26, top: wave.y + ((i * 37) % 5 - 2) * 22, animationDelay: `${i * 45}ms` }} />)}
+            </div>
+          )}
+
+          {crew && (
+            <div className={s.toast} onPointerDown={e => e.stopPropagation()}>
+              <svg viewBox="0 0 36 36" className={s.toastRing}><circle cx="18" cy="18" r="15" pathLength={1} /></svg>
+              <div><b>Anna is on her way</b><span>About 2 minutes · seat 2A</span></div>
+              <button id="crew-cancel" onClick={() => { setCrew(false); buzz(); }}>No longer needed</button>
             </div>
           )}
 

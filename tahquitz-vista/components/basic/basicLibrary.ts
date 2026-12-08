@@ -79,13 +79,16 @@ const NEW_FILMS: [string, number, string, string, number, string, string[], stri
 ];
 
 const hueOf = (t: string) => hash(t) % 360;
+// Photo-real covers live in /public/handset/basic/<id>.jpg; any title without one falls back to its generated SVG.
+import { PHOTOS } from './basicPhotos';
+const art = (i: string, title: string, by: string, hue: number) => (PHOTOS.includes(i) ? `/handset/basic/${i}.jpg` : cover(title, by, hue));
 
 export const B_ALBUMS: Album[] = [
   ...ALBUMS,
-  ...NEW_ALBUMS.map(([title, artist, year, genre, label, tracks]) => { const hue = hueOf(title); return { id: id(title), title, artist, year, genre, label, hue, art: cover(title, artist, hue), tracks: T(tracks) }; }),
+  ...NEW_ALBUMS.map(([title, artist, year, genre, label, tracks]) => { const hue = hueOf(title); return { id: id(title), title, artist, year, genre, label, hue, art: art(id(title), title, artist, hue), tracks: T(tracks) }; }),
 ];
 
 export const B_FILMS: Film[] = [
   ...FILMS,
-  ...NEW_FILMS.map(([title, year, genre, rating, mins, director, cast, synopsis, kids]) => { const hue = hueOf(title); return { id: id(title), kind: 'Movies' as const, title, year, genre, rating, mins, director, cast, synopsis, hue, kids, art: cover(title, director, hue) }; }),
+  ...NEW_FILMS.map(([title, year, genre, rating, mins, director, cast, synopsis, kids]) => { const hue = hueOf(title); return { id: id(title), kind: 'Movies' as const, title, year, genre, rating, mins, director, cast, synopsis, hue, kids, art: art(id(title), title, director, hue) }; }),
 ];

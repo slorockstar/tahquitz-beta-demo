@@ -10,11 +10,11 @@ const PARTS: { k: Part; n: string }[] = [
   { k: 'head', n: 'Headrest' }, { k: 'back', n: 'Back' }, { k: 'seat', n: 'Seat' }, { k: 'leg', n: 'Legrest' }, { k: 'foot', n: 'Footrest' },
 ];
 const STATES: { n: string; p: Pose; note: string }[] = [
-  { n: 'Take-off', p: { head: 0, back: 0, seat: 0, leg: 0, foot: 0 }, note: 'Upright for taxi, take-off and landing' },
+  { n: 'Take-off', p: { head: 0, back: 0, seat: 0, leg: 0, foot: 0 }, note: 'Upright for taxi, take-off and landing — thank you.' },
   { n: 'Relax', p: { head: 0.3, back: 0.25, seat: 0.3, leg: 0.35, foot: 0.2 }, note: 'Light recline for dining and work' },
   { n: 'Lounge', p: { head: 0.55, back: 0.5, seat: 0.6, leg: 0.7, foot: 0.55 }, note: 'Movie mode: legs up, head cradled' },
   { n: 'Zero-G', p: { head: 0.4, back: 0.58, seat: 1, leg: 0.88, foot: 0.75 }, note: 'Knees above heart, weight spread evenly' },
-  { n: 'Bed', p: { head: 0, back: 1, seat: 0, leg: 1, foot: 1 }, note: 'Fully flat, 198 cm' },
+  { n: 'Bed', p: { head: 0, back: 1, seat: 0, leg: 1, foot: 1 }, note: 'Sleep well. Lights will dim, and we’ll wake you gently 40 min before landing.' },
 ];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const buzz = (ms = 8) => { try { navigator.vibrate?.(ms); } catch {} };
@@ -40,16 +40,25 @@ export default function Seat({ tilt }: { tilt: { x: number; y: number } }) {
   const [massage, setMassage] = useState(false);
   const drag = useRef<{ y: number; v: number; k: Part } | null>(null);
 
-  // spring the drawn pose toward the target
+  // M3 Expressive spatial spring (damping 0.8, stiffness 380) drives every joint — a touch of overshoot, then settles
+  const poseRef = useRef<Pose>(STATES[1].p);
+  const vel = useRef<Pose>({ head: 0, back: 0, seat: 0, leg: 0, foot: 0 });
   useEffect(() => {
-    let raf = 0;
-    const tick = () => {
-      setPose(cur => {
-        const n = { ...cur }; let moving = false;
-        (Object.keys(n) as Part[]).forEach(k => { const d = target[k] - n[k]; if (Math.abs(d) > 0.001) { n[k] += d * 0.12; moving = true; } else n[k] = target[k]; });
-        if (moving) raf = requestAnimationFrame(tick);
-        return n;
-      });
+    let raf = 0, last = performance.now();
+    const K = 380, Z = 0.8, C = 2 * Z * Math.sqrt(K);
+    const tick = (now: number) => {
+      const dt = Math.min(0.032, (now - last) / 1000); last = now;
+      let moving = false;
+      const n = { ...poseRef.current };
+      {
+        (Object.keys(n) as Part[]).forEach(k => {
+          const a = K * (target[k] - n[k]) - C * vel.current[k];
+          vel.current[k] += a * dt; n[k] += vel.current[k] * dt;
+          if (Math.abs(target[k] - n[k]) > 0.0005 || Math.abs(vel.current[k]) > 0.002) moving = true; else { n[k] = target[k]; vel.current[k] = 0; }
+        });
+      }
+      poseRef.current = n; setPose(n);
+      if (moving) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
