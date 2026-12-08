@@ -56,8 +56,8 @@ export default function NowPlaying({ np, setNp, vol, setVol, onMap }: {
     <>
       {/* volume: slide up the right edge */}
       <div className={s.edge}
-        onPointerDown={e => { e.stopPropagation(); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); drag.current = { y: e.clientY, v: vol }; showVol(); }}
-        onPointerMove={e => { const d = drag.current; if (!d || d.v == null) return; const v = Math.max(0, Math.min(1, d.v - (e.clientY - d.y) / 260)); if (Math.round(v * 20) !== Math.round(vol * 20)) buzz(3); setVol(v); showVol(); }}
+        onPointerDown={e => { e.stopPropagation(); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); drag.current = { y: e.clientY, v: vol }; }}
+        onPointerMove={e => { const d = drag.current; if (!d || d.v == null) return; if (!volOn && Math.abs(e.clientY - d.y) < 12) return; const v = Math.max(0, Math.min(1, d.v - (e.clientY - d.y) / 260)); if (Math.round(v * 20) !== Math.round(vol * 20)) buzz(3); setVol(v); showVol(); }}
         onPointerUp={e => { e.stopPropagation(); drag.current = null; }}>
         <span className={`${s.volPill} ${volOn ? s.volOn : ''}`}><span className={s.volFill} style={{ height: `${vol * 100}%` }} /><b>{Math.round(vol * 100)}</b></span>
       </div>

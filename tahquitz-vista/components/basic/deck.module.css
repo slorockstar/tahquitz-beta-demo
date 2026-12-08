@@ -1,5 +1,5 @@
 /* Each .box sits exactly on the opened sleeve (200×200, left edge at stage centre − 150). */
-.box { position: absolute; left: 50%; top: 0; width: 200px; height: 200px; margin-left: -150px; transform-origin: 50% 0; pointer-events: none; }
+.box { position: absolute; left: 50%; top: 0; width: 200px; height: 200px; margin-left: -150px; transform-origin: 50% 0; pointer-events: none; z-index: 150; }
 .box > * { pointer-events: auto; }
 
 /* --- turntable --- */
@@ -18,7 +18,7 @@
 .arm { position: absolute; left: 264px; top: 8px; width: 6px; height: 160px; border-radius: 6px; transform-origin: 3px 0; cursor: grab; touch-action: none;
   background: linear-gradient(90deg, #8c949e, #f4f6f8 50%, #8c949e); box-shadow: 4px 8px 12px rgba(0,0,0,.35);
   transition: transform var(--dur-spatial) var(--ease-spatial); }
-.arm::before { content: ''; position: absolute; left: -20px; top: -20px; right: -20px; bottom: -30px; border-radius: 30px; } /* generous grab area along the whole arm */
+.arm::before { content: ''; position: absolute; left: -30px; top: -26px; right: -30px; bottom: -40px; border-radius: 30px; } /* generous grab area along the whole arm */
 .armDrag { transition: none; cursor: grabbing; }
 .head { position: absolute; left: -7px; bottom: -14px; width: 20px; height: 26px; border-radius: 6px 6px 10px 10px; background: linear-gradient(180deg, #2b2b2b, #111); }
 .head::after { content: ''; position: absolute; left: 8px; bottom: -4px; width: 4px; height: 6px; border-radius: 2px; background: var(--sun, #ffad00); }

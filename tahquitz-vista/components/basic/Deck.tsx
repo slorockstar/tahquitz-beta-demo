@@ -89,8 +89,8 @@ function Reel({ art, box, playing, onToggle, onSeek }: { art: string; box: (z: n
     const tick = (now: number) => {
       const dt = (now - last) / 1000; last = now;
       if (!g.current) {
-        const base = playing ? 36 : 0; // a gentle, cinematic turn
-        vel.current += (base - vel.current) * Math.min(1, dt * 3);
+        const base = playing ? 14 : 0; // a gentle, cinematic turn
+        vel.current += (base - vel.current) * Math.min(1, dt * 1.5);
         if (Math.abs(vel.current) > 0.5) setRot(r => r + vel.current * dt);
       }
       raf.current = requestAnimationFrame(tick);
@@ -105,7 +105,7 @@ function Reel({ art, box, playing, onToggle, onSeek }: { art: string; box: (z: n
     <>
       <div className={s.box} style={box(60)}>
         {playing && <span className={s.beam} />}
-        <span className={s.strip} style={{ backgroundPositionX: `${-rot * 0.6}px` }}>
+        <span className={s.strip} style={{ backgroundPositionX: `${-rot * 0.35}px` }}>
           {[0, 1, 2].map(i => <i key={i} style={{ backgroundImage: `url("${art}")` }} />)}
         </span>
         <span ref={el} className={s.reel} style={{ transform: `rotate(${rot}deg)` }}
