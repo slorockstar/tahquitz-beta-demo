@@ -5,7 +5,8 @@
 // Background: one quiet breathing mood glow per screen; content settles in from a blur, one piece after another.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import s from './basic.module.css';
-import { ALBUMS, FILMS, fmtMins, fmtSecs } from '@/components/dashboard/firstLibrary';
+import { fmtMins, fmtSecs } from '@/components/dashboard/firstLibrary';
+import { B_ALBUMS as ALBUMS, B_FILMS as FILMS } from './basicLibrary';
 import Crate, { type CrateItem } from './Crate';
 import Seat from './Seat';
 

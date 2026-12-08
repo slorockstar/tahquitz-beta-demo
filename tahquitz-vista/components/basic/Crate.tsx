@@ -116,7 +116,7 @@ export default function Crate({ items, tilt, kind, wide = false }: { items: Crat
           return (
             <div key={it.id} className={`${s.sleeve} ${isCur ? s.cur : ''}`}
               onPointerUp={e => up(e, i)}
-              style={{ transform: t, zIndex: z, opacity: op, width: w, marginLeft: -w / 2, transition: dragging ? 'none' : undefined, ['--art' as any]: `url(${it.art})` }}>
+              style={{ transform: t, zIndex: z, opacity: op, width: w, marginLeft: -w / 2, transition: dragging ? 'none' : undefined, ['--art' as any]: `url("${it.art}")` }}>
               <span className={s.spine}><b>{it.title}</b><i>{it.sub.split(' · ')[0]}</i></span>
               <span className={s.cover} />
               {mode === 'detail' && isCur && <span className={`${s.disc} ${kind === 'Movies' ? s.discSilver : ''}`} />}
