@@ -56,3 +56,8 @@
 @keyframes ripple { to { scale: 3.2; opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) { .glow, .lens, .bub, .menuWrap { animation: none; } }
+
+/* gooier arc */
+.gooArc { filter: url(#goo-arc); }
+.gooArc .bub { left: -21px; top: -231px; width: 42px; height: 42px; }
+.gooArc .lens { width: 62px; height: 62px; top: 19px; }

@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import s from './orbit.module.css';
 
-const STEP = 30; // degrees between arc bubbles
+const STEP = 27; // degrees between arc bubbles
 const GAP = 30;  // px between dots
 const buzz = (p: number | number[] = 6) => { try { navigator.vibrate?.(p as any); } catch {} };
 const label = (t: string) => (t === 'Journey' ? 'Flight' : t);
@@ -30,15 +30,20 @@ export default function Menu<T extends string>(p: P<T>) {
 }
 
 function Arc<T extends string>({ items, current, onGo, tilt }: P<T>) {
+  const L = items.length;
+  const mod = (n: number) => ((n % L) + L) % L;
   const idx = items.indexOf(current);
   const [rot, setRot] = useState(-idx * STEP);
   const [vel, setVel] = useState(0);
   const [drag, setDrag] = useState(false);
   const g = useRef<{ x: number; r: number; moved: number; lx: number } | null>(null);
-  const lastTick = useRef(idx);
-  useEffect(() => { if (!g.current) setRot(-idx * STEP); }, [idx]);
-  const nearest = (r: number) => Math.max(0, Math.min(items.length - 1, Math.round(-r / STEP)));
+  const pos = (r: number) => Math.round(-r / STEP);           // unbounded slot index
+  const lastTick = useRef(pos(rot));
+  // follow outside changes by the shortest way round the loop
+  useEffect(() => { if (g.current) return; setRot(r => { const n = pos(r); let d = idx - mod(n); if (d > L / 2) d -= L; if (d < -L / 2) d += L; return -(n + d) * STEP; }); }, [idx]); // eslint-disable-line
   const settle = () => { setDrag(false); setVel(0); };
+  const n0 = pos(rot);
+  const slots = Array.from({ length: 9 }, (_, j) => n0 - 4 + j);
 
   return (
     <nav className={`${s.arc} ${drag ? s.drag : ''}`} aria-label="Menu"
@@ -47,35 +52,36 @@ function Arc<T extends string>({ items, current, onGo, tilt }: P<T>) {
         const c = g.current; if (!c) return;
         const dx = e.clientX - c.x; c.moved = Math.max(c.moved, Math.abs(dx));
         setVel(v => v * 0.6 + (e.clientX - c.lx) * 0.4); c.lx = e.clientX;
-        let r = c.r + dx * 0.36; const min = -(items.length - 1) * STEP;
-        if (r > 0) r *= 0.35; if (r < min) r = min + (r - min) * 0.35;
+        const r = c.r + dx * 0.36;
         setRot(r);
-        const n = nearest(r); if (n !== lastTick.current) { lastTick.current = n; buzz(4); }
+        const n = pos(r); if (n !== lastTick.current) { lastTick.current = n; buzz(4); }
       }}
       onPointerUp={e => {
         const c = g.current; g.current = null; settle(); if (!c) return;
         if (c.moved < 6) {
-          const el = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest('[data-p]') as HTMLElement | null;
-          const t = el?.dataset.p as T | undefined;
-          if (t && t !== current) { buzz(12); onGo(t, e.clientX, e.clientY); }
-          else setRot(-idx * STEP);
+          const el = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest('[data-n]') as HTMLElement | null;
+          if (el) { const n = Number(el.dataset.n); setRot(-n * STEP); if (items[mod(n)] !== current) { buzz(12); onGo(items[mod(n)], e.clientX, e.clientY); } }
+          else setRot(-n0 * STEP);
           return;
         }
-        const n = nearest(rot); setRot(-n * STEP);
-        if (items[n] !== current) { buzz(12); onGo(items[n], e.clientX, e.clientY); }
+        const n = pos(rot); setRot(-n * STEP);
+        if (items[mod(n)] !== current) { buzz(12); onGo(items[mod(n)], e.clientX, e.clientY); }
       }}
-      onPointerCancel={() => { g.current = null; settle(); setRot(-idx * STEP); }}>
+      onPointerCancel={() => { g.current = null; settle(); setRot(-n0 * STEP); }}>
+      <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
+        <filter id="goo-arc"><feGaussianBlur in="SourceGraphic" stdDeviation="9" result="b" /><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10" /></filter>
+      </svg>
       <span className={s.glow} style={{ transform: `translate(${tilt.y * 8}px, ${tilt.x * 4}px)` }} />
       <span className={s.track} />
       {/* gooey layer: lens + bubbles melt together */}
-      <span className={s.goo}>
-        <span className={s.lens} style={{ transform: `translateX(-50%) scale(${1 + Math.min(Math.abs(vel), 24) / 40}, ${1 - Math.min(Math.abs(vel), 24) / 70})` }} />
+      <span className={`${s.goo} ${s.gooArc}`}>
+        <span className={s.lens} style={{ transform: `translateX(-50%) scale(${1 + Math.min(Math.abs(vel), 24) / 30}, ${1 - Math.min(Math.abs(vel), 24) / 60})` }} />
         <span className={s.arm} style={{ transform: `rotate(${rot}deg)` }}>
-          {items.map((t, i) => {
-            const a = Math.abs(i * STEP + rot); const near = Math.max(0, 1 - a / STEP);
+          {slots.map(n => {
+            const a = Math.abs(n * STEP + rot); const near = Math.max(0, 1 - a / STEP);
             return (
-              <span key={t} className={s.slot} style={{ transform: `rotate(${i * STEP}deg)` }}>
-                <span className={s.bub} style={{ scale: `${0.55 + near * 0.5}`, translate: `0 ${near * 10}px`, animationDelay: `${i * -0.7}s` }} />
+              <span key={n} className={s.slot} style={{ transform: `rotate(${n * STEP}deg)` }}>
+                <span className={s.bub} style={{ scale: `${0.6 + near * 0.55}`, translate: `0 ${near * 12}px`, animationDelay: `${n * -0.7}s` }} />
               </span>
             );
           })}
@@ -83,11 +89,11 @@ function Arc<T extends string>({ items, current, onGo, tilt }: P<T>) {
       </span>
       {/* hit targets + names (outside the filter so text stays crisp) */}
       <span className={s.arm} style={{ transform: `rotate(${rot}deg)` }}>
-        {items.map((t, i) => {
-          const a = i * STEP + rot; const on = Math.abs(a) < STEP / 2;
+        {slots.map(n => {
+          const t = items[mod(n)]; const a = n * STEP + rot; const on = Math.abs(a) < STEP / 2;
           return (
-            <span key={t} className={s.slot} style={{ transform: `rotate(${i * STEP}deg)` }}>
-              <button data-p={t} id={`nav-${t.toLowerCase()}`} aria-label={label(t)} className={`${s.hit} ${on ? s.hitOn : ''}`} style={{ transform: `rotate(${-a}deg)` }}>
+            <span key={n} className={s.slot} style={{ transform: `rotate(${n * STEP}deg)` }}>
+              <button data-n={n} id={n === n0 ? `nav-${t.toLowerCase()}` : undefined} aria-label={label(t)} className={`${s.hit} ${on ? s.hitOn : ''}`} style={{ transform: `rotate(${-a}deg)` }}>
                 <em>{label(t)}</em>
               </button>
             </span>
