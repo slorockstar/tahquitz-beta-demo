@@ -12,7 +12,7 @@ type Mode = 'spines' | 'fan' | 'detail';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const buzz = (ms = 8) => { try { navigator.vibrate?.(ms); } catch {} };
 
-export default function Crate({ items, tilt, kind }: { items: CrateItem[]; tilt: { x: number; y: number }; kind: 'Music' | 'Movies' }) {
+export default function Crate({ items, tilt, kind, wide = false }: { items: CrateItem[]; tilt: { x: number; y: number }; kind: 'Music' | 'Movies'; wide?: boolean }) {
   const [mode, setMode] = useState<Mode>('spines');
   const [pos, setPos] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -21,7 +21,8 @@ export default function Crate({ items, tilt, kind }: { items: CrateItem[]; tilt:
   const raf = useRef(0);
   const lastTick = useRef(0);
   const max = items.length - 1;
-  const SP = mode === 'spines' ? 15 : 46; // px per item while dragging
+  const SPINE = wide ? 18 : 15, COVER = wide ? 170 : 190, R = wide ? 520 : 260;
+  const SP = mode === 'spines' ? SPINE : 46; // px per item while dragging
   const idx = clamp(Math.round(pos), 0, max);
   const cur = items[idx];
 
@@ -89,26 +90,26 @@ export default function Crate({ items, tilt, kind }: { items: CrateItem[]; tilt:
   const flip = clamp(tilt.y * 0.9, -35, 35); // 4D: tilt swings the bin
 
   return (
-    <div className={`${s.wrap} ${s[mode]}`}>
+    <div className={`${s.wrap} ${s[mode]} ${wide ? s.wide : ''}`}>
       <div className={s.stage} onPointerDown={down} onPointerMove={move} onPointerUp={e => up(e)} onPointerCancel={e => up(e)}
         onWheel={e => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; setPos(p => clamp(p + d / (SP * 3), 0, max)); clearTimeout((g.current as any).w); (g.current as any).w = setTimeout(() => glide(pos, 0), 120); }}>
         {items.map((it, i) => {
           const d = i - pos;
           let t = '', z = 0, op = 1, w = 0;
           if (mode === 'spines') {
-            if (Math.abs(d) > 24) return null;
-            const R = 260, x = d * 15, a = x / R;
+            if (Math.abs(d) > (wide ? 40 : 24)) return null;
+            const x = d * SPINE, a = x / R;
             t = `translateX(${R * Math.sin(a)}px) translateZ(${R * Math.cos(a) - R}px) rotateY(${a * 57.3 + flip * 0.3}deg)`;
-            z = 100 - Math.abs(Math.round(d)); w = 15;
+            z = 100 - Math.abs(Math.round(d)); w = SPINE;
           } else {
-            if (Math.abs(d) > 9) return null;
+            if (Math.abs(d) > (wide ? 12 : 9)) return null;
             const sign = Math.sign(d) || 0, ad = Math.abs(d);
             const near = Math.min(ad, 1);
-            const x = d * 30 + sign * near * 70;
+            const x = d * (wide ? 44 : 30) + sign * near * (wide ? 110 : 70);
             const ry = (mode === 'detail' ? 0 : -sign * near * 62) + flip * (1 - near * 0.5);
             const tz = (1 - near) * 70 - ad * 8;
             t = `translateX(${x}px) translateZ(${tz}px) rotateY(${ry}deg)`;
-            z = 100 - Math.round(ad * 2); w = 190;
+            z = 100 - Math.round(ad * 2); w = COVER;
             if (mode === 'detail' && Math.round(d) !== 0) op = 0;
           }
           const isCur = Math.round(d) === 0;

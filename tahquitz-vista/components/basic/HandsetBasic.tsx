@@ -1,11 +1,13 @@
 'use client';
 // Basic handset — clean, brand-inspired (navy/blue gradients, Helvetica). Round shapes only.
 // Home is the live flight track under the stars. Screens change through a liquid flood that reverses colours.
-// Media: a crate of sleeves (top edges only) — swipe with your finger, pinch to open, tilt to see front & back.
+// Media: Plastic-style crate (spines → pinch → dig → pull). Turn the phone sideways and the crate fills the screen.
+// Background: big orbit arcs re-arrange per screen; content settles in from a blur, one piece after another.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import s from './basic.module.css';
 import { ALBUMS, FILMS, fmtMins, fmtSecs } from '@/components/dashboard/firstLibrary';
 import Crate, { type CrateItem } from './Crate';
+import Seat from './Seat';
 
 type Tilt = { x: number; y: number };
 type Screen = 'Journey' | 'Music' | 'Movies' | 'Light' | 'Seat';
@@ -31,6 +33,13 @@ const bez = (t: number) => ({
   x: (1 - t) ** 2 * A.x + 2 * (1 - t) * t * C.x + t * t * B.x,
   y: (1 - t) ** 2 * A.y + 2 * (1 - t) * t * C.y + t * t * B.y,
 });
+const ARCS: Record<Screen, [number, number, number][]> = {
+  Journey: [[-260, 380, 720], [120, -420, 640], [220, 520, 300]],
+  Music: [[-420, -260, 760], [160, 300, 560], [-80, 600, 260]],
+  Movies: [[60, -520, 820], [-380, 260, 520], [240, 140, 280]],
+  Light: [[-170, -170, 740], [-60, -60, 520], [40, 40, 300]],
+  Seat: [[-520, 120, 860], [180, -300, 480], [-60, 560, 340]],
+};
 const STARS = Array.from({ length: 60 }, (_, i) => ({ x: (i * 73) % 340, y: (i * 131) % 230, r: ((i * 7) % 3) * 0.4 + 0.4, d: (i % 7) * 0.6 }));
 
 
@@ -43,8 +52,7 @@ export default function HandsetBasic() {
   const [crew, setCrew] = useState(false);
   const [lightLvl, setLightLvl] = useState(0.6);
   const [warmth, setWarmth] = useState<'Warm' | 'Neutral' | 'Cool'>('Warm');
-  const [recline, setRecline] = useState(0.2); // 0 upright → 1 bed
-  const [massage, setMassage] = useState(false);
+  const [land, setLand] = useState(false);
   const base = useRef<Tilt | null>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const knob = useRef<{ y: number; v: number } | null>(null);
@@ -96,15 +104,31 @@ export default function HandsetBasic() {
     const DOE = (window as any).DeviceOrientationEvent;
     if (DOE && typeof DOE.requestPermission === 'function') setNeedsPerm(true);
     const onOri = (e: DeviceOrientationEvent) => {
-      const raw = { x: e.beta ?? 0, y: e.gamma ?? 0 };
+      const ang = (window.screen as any).orientation?.angle ?? (window as any).orientation ?? 0;
+      const b = e.beta ?? 0, gm = e.gamma ?? 0;
+      const raw = ang === 90 ? { x: -gm, y: b } : ang === -90 || ang === 270 ? { x: gm, y: -b } : { x: b, y: gm };
       if (!base.current) base.current = raw;
       setTilt({ x: clamp(raw.x - base.current.x, -40, 40), y: clamp(raw.y - base.current.y, -60, 60) });
     };
     const onMouse = (e: MouseEvent) => setTilt({ x: (e.clientY / window.innerHeight - 0.5) * 30, y: (e.clientX / window.innerWidth - 0.5) * 60 });
+    const mq = window.matchMedia('(orientation: landscape) and (pointer: coarse) and (max-height: 600px)');
+    const onMq = () => { setLand(mq.matches); base.current = null; };
+    onMq();
+    mq.addEventListener('change', onMq);
     window.addEventListener('deviceorientation', onOri);
     window.addEventListener('mousemove', onMouse);
-    return () => { window.removeEventListener('deviceorientation', onOri); window.removeEventListener('mousemove', onMouse); };
+    return () => { mq.removeEventListener('change', onMq); window.removeEventListener('deviceorientation', onOri); window.removeEventListener('mousemove', onMouse); };
   }, []);
+
+  function dial(e: React.PointerEvent) {
+    const r = (e.currentTarget as Element).getBoundingClientRect();
+    let a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; // -180..180, 0 = right
+    a = (a - 135 + 720) % 360; // 0 at start of arc
+    if (a > 270) a = a > 315 ? 0 : 270;
+    const v = Math.round((a / 270) * 20) / 20;
+    if (v !== lightLvl) buzz(3);
+    setLightLvl(v);
+  }
 
   async function enableMotion() {
     try { await (window as any).DeviceOrientationEvent.requestPermission(); } catch {}
@@ -128,7 +152,7 @@ export default function HandsetBasic() {
         </filter>
       </svg>
 
-      <div className={s.device} style={{ transform: `perspective(1400px) rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.15}deg)` }}>
+      <div className={`${s.device} ${land && (screen === 'Music' || screen === 'Movies') ? s.land : ''}`} style={{ transform: land ? undefined : `perspective(1400px) rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.15}deg)` }}>
         <div
           ref={screenRef}
           className={`${s.screen} ${light ? s.light : ''}`}
@@ -141,6 +165,11 @@ export default function HandsetBasic() {
         >
           <div className={s.liquid} style={{ transform: par(-0.8) }}>
             {[0, 1, 2, 3, 4].map(i => <span key={i} className={s.blob} style={{ left: `${(i * 23) % 70}%`, top: `${(i * 37) % 80}%`, width: 140 + i * 25, height: 140 + i * 25, animationDuration: `${12 + i * 2}s`, animationDelay: `${-i * 3}s` }} />)}
+          </div>
+
+          {/* orbit arcs: three big circles that glide to a new arrangement on every screen */}
+          <div className={s.arcs} aria-hidden>
+            {ARCS[screen].map((a, i) => <span key={i} className={s.arc} style={{ width: a[2], height: a[2], transform: `translate(${a[0] + tilt.y * (i + 1) * 0.3}px, ${a[1] + tilt.x * (i + 1) * 0.3}px)`, transitionDelay: `${i * 90}ms` }} />)}
           </div>
 
           {/* crew call shortcut — always one tap away */}
@@ -198,21 +227,27 @@ export default function HandsetBasic() {
                   <div className={s.eyebrow}>{screen === 'Music' ? 'Your crate · ' + items.length + ' records' : 'Tonight’s shelf · ' + items.length + ' titles'}</div>
                   <h2 className={s.title}><b>{screen}</b></h2>
                 </header>
-                <Crate items={items} tilt={tilt} kind={screen} />
+                <Crate items={items} tilt={tilt} kind={screen} wide={land} />
               </>
             )}
 
             {screen === 'Light' && (
               <>
                 <header className={s.top}>
-                  <div className={s.eyebrow}>Reading light · slide the glow</div>
+                  <div className={s.eyebrow}>Reading light · turn the orbit</div>
                   <h2 className={s.title}><b>{Math.round(lightLvl * 100)}%</b><br />{warmth.toLowerCase()} light</h2>
                 </header>
                 <div className={s.lampWrap}
-                  onPointerDown={e => { e.stopPropagation(); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); knob.current = { y: e.clientY, v: lightLvl }; }}
-                  onPointerMove={e => { if (knob.current) setLightLvl(clamp(knob.current.v - (e.clientY - knob.current.y) / 220, 0, 1)); }}
+                  onPointerDown={e => { e.stopPropagation(); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); knob.current = { y: 1, v: lightLvl }; dial(e); }}
+                  onPointerMove={e => { if (knob.current) dial(e); }}
                   onPointerUp={e => { e.stopPropagation(); knob.current = null; buzz(); }}>
                   <span className={`${s.lamp} ${s['lamp' + warmth]}`} style={{ ['--lvl' as any]: lightLvl }} />
+                  <svg viewBox="0 0 260 260" className={s.orbit}>
+                    {[0, 1, 2, 3, 4].map(i => <circle key={i} cx="130" cy="130" r={66 + i * 10} className={s.orbitRing} style={{ opacity: lightLvl > i / 5 ? 0.55 - i * 0.08 : 0.06, transitionDelay: `${i * 40}ms` }} />)}
+                    <circle cx="130" cy="130" r="118" className={s.track} pathLength={1} style={{ strokeDasharray: '0.75 1' }} />
+                    <circle cx="130" cy="130" r="118" className={s.trackOn} pathLength={1} style={{ strokeDasharray: `${0.75 * lightLvl} 1` }} />
+                    {(() => { const a = (135 + 270 * lightLvl) * Math.PI / 180; return <circle cx={130 + 118 * Math.cos(a)} cy={130 + 118 * Math.sin(a)} r="11" className={s.knob} />; })()}
+                  </svg>
                 </div>
                 <div className={s.chips}>
                   {(['Warm', 'Neutral', 'Cool'] as const).map(w => (
@@ -227,33 +262,7 @@ export default function HandsetBasic() {
               </>
             )}
 
-            {screen === 'Seat' && (
-              <>
-                <header className={s.top}>
-                  <div className={s.eyebrow}>Seat 2A · drag to recline</div>
-                  <h2 className={s.title}><b>{recline < 0.15 ? 'Upright' : recline < 0.7 ? 'Lounge' : 'Bed'}</b><br />{Math.round(recline * 180)}°</h2>
-                </header>
-                <div className={s.seatWrap}
-                  onPointerDown={e => { e.stopPropagation(); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); knob.current = { y: e.clientY, v: recline }; }}
-                  onPointerMove={e => { if (knob.current) setRecline(clamp(knob.current.v + (e.clientY - knob.current.y) / 220, 0, 1)); }}
-                  onPointerUp={e => { e.stopPropagation(); knob.current = null; buzz(); }}>
-                  <svg viewBox="0 0 300 200" className={s.seatSvg}>
-                    <g className={s.seatG}>
-                      <rect x="110" y="120" width="90" height="22" rx="11" className={s.seatPart} />
-                      <rect x="110" y="120" width="22" height="90" rx="11" className={s.seatPart} style={{ transform: `rotate(${90 + recline * 90}deg)`, transformOrigin: '121px 131px', transition: 'transform .5s cubic-bezier(.3,1.3,.5,1)' }} />
-                      <rect x="190" y="120" width="70" height="20" rx="10" className={s.seatPart} style={{ transform: `rotate(${-70 + recline * 70}deg)`, transformOrigin: '195px 130px', transition: 'transform .5s cubic-bezier(.3,1.3,.5,1)' }} />
-                      {massage && [0, 1, 2].map(i => <circle key={i} cx={150} cy={131} r={20} className={s.massage} style={{ animationDelay: `${i * 0.4}s` }} />)}
-                    </g>
-                  </svg>
-                </div>
-                <div className={s.chips}>
-                  {([['Upright', 0], ['Lounge', 0.45], ['Bed', 1]] as const).map(([n, v]) => (
-                    <button key={n} id={`seat-${n.toLowerCase()}`} className={`${s.chip} ${Math.abs(recline - v) < 0.1 ? s.chipOn : ''}`} onPointerDown={e => e.stopPropagation()} onClick={() => { setRecline(v); buzz(); }}>{n}</button>
-                  ))}
-                  <button id="seat-massage" className={`${s.chip} ${massage ? s.chipOn : ''}`} onPointerDown={e => e.stopPropagation()} onClick={() => { setMassage(m => !m); buzz(); }}>Massage</button>
-                </div>
-              </>
-            )}
+            {screen === 'Seat' && <Seat tilt={tilt} />}
           </div>
 
           <nav className={s.dots}>
@@ -265,6 +274,9 @@ export default function HandsetBasic() {
             ))}
           </nav>
 
+          {wave && (
+            <span className={s.bloom} key={'b' + wave.key} style={{ left: wave.x, top: wave.y, ['--wc' as any]: wave.color }} />
+          )}
           {wave && (
             <div className={s.wave} key={wave.key} style={{ ['--wc' as any]: wave.color }}>
               {[0, 1, 2, 3, 4].map(i => <span key={i} className={s.waveBall} style={{ left: wave.x + (i - 2) * 26, top: wave.y + ((i * 37) % 5 - 2) * 22, animationDelay: `${i * 45}ms` }} />)}

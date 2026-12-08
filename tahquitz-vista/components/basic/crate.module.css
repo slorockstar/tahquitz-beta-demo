@@ -63,3 +63,9 @@
 .ghost { background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
 .primary:active, .ghost:active { transform: scale(.95); }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } }
+
+/* landscape */
+.wide .stage { height: 62dvh; margin-top: 0; }
+.wide .sleeve { top: 4dvh; height: 170px; }
+.wide .caption { padding-bottom: 12px; }
+.wide .info { margin-top: -40px; padding-bottom: 16px; }
