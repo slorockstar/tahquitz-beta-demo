@@ -33,7 +33,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
     finger: null as null | { x: number; y: number }, pts: new Map<number, { x: number; y: number }>(), d0: 0, z0: 1,
     last: { x: 0, y: 0 }, moved: 0, press: 0 as any, peeking: false,
     P: new Float32Array(N * 3), ox: new Float32Array(N), oy: new Float32Array(N), vx: new Float32Array(N), vy: new Float32Array(N),
-    land: new Uint8Array(N), tw: new Float32Array(N), meteors: [] as { x: number; y: number; vx: number; vy: number; life: number }[], nextM: 2,
+    land: new Uint8Array(N), tw: new Float32Array(N), meteors: [] as { x: number; y: number; vx: number; vy: number; life: number }[], nextM: 2, settle: 0, spiralUntil: 1.8, wasIn: false,
     sx: new Float32Array(N), sy: new Float32Array(N), delay: new Float32Array(N), mpos: [] as { x: number; y: number; z: number }[],
   });
 
@@ -75,6 +75,11 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
       g.addColorStop(0, 'rgba(150,180,255,.10)'); g.addColorStop(0.7, 'rgba(120,150,255,.05)'); g.addColorStop(1, 'rgba(120,150,255,0)');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.35, 0, 7); ctx.fill();
 
+      // continents emerge after the spiral moment; zooming back out returns to the even spiral first
+      if (s.zoomT > 1.3) s.wasIn = true;
+      if (s.wasIn && s.zoomT <= 1.05 && s.zoom < 1.15) { s.wasIn = false; s.spiralUntil = time + 1.6; try { navigator.vibrate?.([4, 30, 4]); } catch {} }
+      s.settle += ((time < s.spiralUntil ? 0 : 1) - s.settle) * (time < s.spiralUntil ? 0.14 : 0.03);
+      const settle = s.settle;
       // stars
       ctx.globalCompositeOperation = 'lighter';
       const f = s.finger; const unit = R / 200;
@@ -94,7 +99,6 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
         const ang = Math.acos(Math.max(-1, Math.min(1, z)));
         const wave = Math.sin(time * 1.3 - ang * 4.5);
         const depth = (z + 0.15) / 1.15;
-        const settle = Math.min(1, Math.max(0, (time - 1.8) / 1.6)); // continents emerge after the gather
         const L = s.land[i] ? 1 + settle * 0.55 : 1 - settle * 0.45;
         const twinkle = s.land[i] ? 1 : 0.7 + 0.3 * Math.sin(time * 2 + s.tw[i]);
         const r = (0.5 + depth * 1.3) * (1 + wave * 0.32) * L * unit;
@@ -122,7 +126,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
       const pos = (ll: LL) => { const v = vec(ll); const [x, y, z] = rot(v[0], v[1], v[2]); return { x: cx + x * R * 1.02, y: cy - y * R * 1.02, z }; };
       for (let j = 0; j <= 80; j++) {
         const u = j / 80; const q = pos(route(u) as LL); if (q.z < 0) continue;
-        const flow = (Math.sin(time * 3 - u * 40) + 1) / 2;
+        const flow = u > p ? Math.pow((Math.sin(time * 3 - (u - p) * 40) + 1) / 2, 3) : 0;
         const past = u <= p;
         ctx.globalAlpha = (past ? 0.9 : 0.35 + flow * 0.35) * Math.min(1, time / 1.8);
         ctx.fillStyle = past ? '#ffcf6b' : '#ffe3a6';
@@ -147,13 +151,16 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
       // plane: a warm star with a slow pulse
       const q = pos(plane);
       if (q.z > 0) {
-        const ph = (now % 2600) / 2600;
-        ctx.globalCompositeOperation = 'lighter';
+                ctx.globalCompositeOperation = 'lighter';
         const hg = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 26 * unit);
         hg.addColorStop(0, 'rgba(255,200,110,.9)'); hg.addColorStop(0.3, 'rgba(255,170,60,.35)'); hg.addColorStop(1, 'rgba(255,170,60,0)');
         ctx.globalAlpha = 1; ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(q.x, q.y, 26 * unit, 0, 7); ctx.fill();
-        ctx.globalAlpha = 0.5 * (1 - ph); ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(q.x, q.y, (6 + ph * 22) * unit, 0, 7); ctx.stroke();
+        // pulses travel only forward, along the way you're flying
+        for (let k = 0; k < 3; k++) {
+          const f = ((now / 2600) + k / 3) % 1; const u = Math.min(1, p + f * 0.18); const sq = pos(route(u) as LL); if (sq.z < 0) continue;
+          ctx.globalAlpha = 0.85 * (1 - f); ctx.fillStyle = '#ffd27a';
+          ctx.beginPath(); ctx.arc(sq.x, sq.y, (3 - f * 1.6) * unit, 0, 7); ctx.fill();
+        }
         ctx.globalAlpha = 1; ctx.fillStyle = '#fff6e0'; ctx.beginPath(); ctx.arc(q.x, q.y, 3.6 * unit, 0, 7); ctx.fill();
         ctx.globalCompositeOperation = 'source-over';
       }
