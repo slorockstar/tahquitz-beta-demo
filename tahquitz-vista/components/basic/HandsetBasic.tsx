@@ -79,6 +79,7 @@ export default function HandsetBasic() {
   const [vibe, setVibe] = useState<[string, string] | null>(null);
   const [ambient, setAmbient] = useState('Now playing');
   const [compact, setCompact] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState<Tilt>({ x: 0, y: 0 });
   const [needsPerm, setNeedsPerm] = useState(false);
   const [screen, setScreen] = useState<Screen>('Journey');
@@ -204,7 +205,7 @@ export default function HandsetBasic() {
           onPointerDown={e => {
             swipe.current = { x: e.clientX, y: e.clientY };
             const r = screenRef.current!.getBoundingClientRect();
-            if (e.clientY - r.top < 150 && !calm) { pullRef.current = { y: e.clientY }; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); }
+            if (e.clientY - r.top < 150 && !calm && (contentRef.current?.scrollTop ?? 0) <= 0) { pullRef.current = { y: e.clientY }; (e.currentTarget as Element).setPointerCapture?.(e.pointerId); }
           }}
           onPointerMove={e => { if (pullRef.current) { const v = Math.max(0, e.clientY - pullRef.current.y); setPull(v); if (v > 140 && pull <= 140) buzz(20); } }}
           onPointerUp={e => {
@@ -232,10 +233,10 @@ export default function HandsetBasic() {
             <span className={s.crewDot} />{crew ? 'Anna is coming' : 'Crew'}
           </button>
 
-          <div className={s.content} key={screen}>
+          <div className={s.content} key={screen} ref={contentRef} onScroll={e => { if (screen === 'Journey' || screen === 'Light' || screen === 'Seat') setCompact((e.currentTarget as HTMLDivElement).scrollTop > 40); }}>
             {screen === 'Journey' && (
               <>
-                <header className={s.top}>
+                <header className={`${s.top} ${s.sticky} ${compact ? s.topCompact : ''}`}>
                   <div className={s.eyebrow}>{greet()}, Michael</div>
                   <h2 className={s.title}><b>{fmtMins(LEFT)}</b><br />until New York</h2>
                   <p className={s.whisper}>Pinch the globe to see what’s below you. Hold a moment to peek.</p>
