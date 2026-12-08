@@ -2,7 +2,7 @@
 // Basic handset — clean, brand-inspired (navy/blue gradients, Helvetica). Round shapes only.
 // Home is the live flight track under the stars. Screens change through a liquid flood that reverses colours.
 // Media: Plastic-style crate (spines → pinch → dig → pull). Turn the phone sideways and the crate fills the screen.
-// Background: big orbit arcs re-arrange per screen; content settles in from a blur, one piece after another.
+// Background: one quiet breathing mood glow per screen; content settles in from a blur, one piece after another.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import s from './basic.module.css';
 import { ALBUMS, FILMS, fmtMins, fmtSecs } from '@/components/dashboard/firstLibrary';
@@ -33,14 +33,14 @@ const bez = (t: number) => ({
   x: (1 - t) ** 2 * A.x + 2 * (1 - t) * t * C.x + t * t * B.x,
   y: (1 - t) ** 2 * A.y + 2 * (1 - t) * t * C.y + t * t * B.y,
 });
-const ARCS: Record<Screen, [number, number, number][]> = {
-  Journey: [[-260, 380, 720], [120, -420, 640], [220, 520, 300]],
-  Music: [[-420, -260, 760], [160, 300, 560], [-80, 600, 260]],
-  Movies: [[60, -520, 820], [-380, 260, 520], [240, 140, 280]],
-  Light: [[-170, -170, 740], [-60, -60, 520], [40, 40, 300]],
-  Seat: [[-520, 120, 860], [180, -300, 480], [-60, 560, 340]],
+const MOOD: Record<Screen, [string, string]> = {
+  Journey: ['rgba(255,150,90,.38)', 'rgba(90,140,255,.25)'],  // sun setting behind you
+  Music: ['rgba(120,170,255,.35)', 'rgba(255,190,140,.25)'],
+  Movies: ['rgba(70,110,255,.4)', 'rgba(20,30,90,.0)'],
+  Light: ['rgba(255,210,150,.2)', 'rgba(255,180,90,.4)'],
+  Seat: ['rgba(110,140,255,.3)', 'rgba(40,60,160,.0)'],
 };
-const STARS = Array.from({ length: 60 }, (_, i) => ({ x: (i * 73) % 340, y: (i * 131) % 230, r: ((i * 7) % 3) * 0.4 + 0.4, d: (i % 7) * 0.6 }));
+const STARS = Array.from({ length: 26 }, (_, i) => ({ x: (i * 73) % 340, y: (i * 131) % 230, r: ((i * 7) % 3) * 0.4 + 0.4, d: (i % 7) * 0.6 }));
 
 
 export default function HandsetBasic() {
@@ -163,14 +163,8 @@ export default function HandsetBasic() {
             if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - d.y)) step(dx < 0 ? 1 : -1, e.clientX, e.clientY);
           }}
         >
-          <div className={s.liquid} style={{ transform: par(-0.8) }}>
-            {[0, 1, 2, 3, 4].map(i => <span key={i} className={s.blob} style={{ left: `${(i * 23) % 70}%`, top: `${(i * 37) % 80}%`, width: 140 + i * 25, height: 140 + i * 25, animationDuration: `${12 + i * 2}s`, animationDelay: `${-i * 3}s` }} />)}
-          </div>
-
-          {/* orbit arcs: three big circles that glide to a new arrangement on every screen */}
-          <div className={s.arcs} aria-hidden>
-            {ARCS[screen].map((a, i) => <span key={i} className={s.arc} style={{ width: a[2], height: a[2], transform: `translate(${a[0] + tilt.y * (i + 1) * 0.3}px, ${a[1] + tilt.x * (i + 1) * 0.3}px)`, transitionDelay: `${i * 90}ms` }} />)}
-          </div>
+          {/* one quiet, breathing glow — the mood of the screen (sunset horizon on Journey, lamp colour on Light) */}
+          <div className={s.mood} style={{ ['--m1' as any]: MOOD[screen][0], ['--m2' as any]: screen === 'Light' ? `rgba(${warmth === 'Cool' ? '160,205,255' : warmth === 'Neutral' ? '255,236,200' : '255,180,90'},${0.15 + lightLvl * 0.45})` : MOOD[screen][1], transform: par(-0.4) }} />
 
           {/* crew call shortcut — always one tap away */}
           <button id="crew-call" className={`${s.crew} ${crew ? s.crewOn : ''}`} onPointerDown={e => e.stopPropagation()} onClick={callCrew} aria-pressed={crew}>
@@ -181,8 +175,9 @@ export default function HandsetBasic() {
             {screen === 'Journey' && (
               <>
                 <header className={s.top}>
-                  <div className={s.eyebrow}>Frankfurt → New York · LH 400</div>
-                  <h2 className={s.title}><b>{fmtMins(LEFT)}</b><br />to New York</h2>
+                  <div className={s.eyebrow}>Good evening, Michael</div>
+                  <h2 className={s.title}><b>{fmtMins(LEFT)}</b><br />until New York</h2>
+                  <p className={s.whisper}>The sun is setting behind you. Somewhere below, Greenland.</p>
                 </header>
                 <div className={s.map} style={{ transform: par(0.3) }}>
                   <svg viewBox="0 0 340 240" className={s.mapSvg}>
@@ -274,9 +269,6 @@ export default function HandsetBasic() {
             ))}
           </nav>
 
-          {wave && (
-            <span className={s.bloom} key={'b' + wave.key} style={{ left: wave.x, top: wave.y, ['--wc' as any]: wave.color }} />
-          )}
           {wave && (
             <div className={s.wave} key={wave.key} style={{ ['--wc' as any]: wave.color }}>
               {[0, 1, 2, 3, 4].map(i => <span key={i} className={s.waveBall} style={{ left: wave.x + (i - 2) * 26, top: wave.y + ((i * 37) % 5 - 2) * 22, animationDelay: `${i * 45}ms` }} />)}

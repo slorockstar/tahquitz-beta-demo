@@ -97,6 +97,7 @@
 .hintOld { position: absolute; z-index: 3; top: 18px; width: 100%; text-align: center; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; opacity: .4; }
 
 @media (prefers-reduced-motion: reduce) {
+  .mood { animation: none; }
   .blob, .star, .planeHalo, .lamp { animation: none; }
 }
 
@@ -192,12 +193,6 @@
 .trackOn { stroke: var(--fg); transition: stroke-dasharray .15s; }
 .knob { fill: var(--sun); stroke: var(--bg1); stroke-width: 4; filter: drop-shadow(0 4px 10px rgba(255,173,0,.5)); }
 
-/* orbit arcs */
-.arcs { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 0; pointer-events: none; }
-.arc { position: absolute; left: 0; top: 0; border-radius: 50%; margin: 0; background: radial-gradient(circle at 50% 50%, transparent 58%, color-mix(in srgb, var(--fg) 6%, transparent) 58.3%, color-mix(in srgb, var(--fg) 3%, transparent) 100%);
-  translate: -50% -50%; transition: transform 1.3s cubic-bezier(.65, 0, .2, 1), width 1.3s cubic-bezier(.65, 0, .2, 1), height 1.3s cubic-bezier(.65, 0, .2, 1); }
-.arc:nth-child(3) { background: radial-gradient(circle, color-mix(in srgb, var(--sun) 16%, transparent), transparent 70%); }
-
 /* staggered blur-in */
 .content > * { animation: settle .8s cubic-bezier(.2, .9, .25, 1) both; }
 .content > *:nth-child(2) { animation-delay: .08s; }
@@ -206,13 +201,16 @@
 .content > *:nth-child(5) { animation-delay: .32s; }
 @keyframes settle { from { opacity: 0; transform: translateY(28px) scale(.98); filter: blur(10px); } }
 
-/* bloom: a ring that stretches out of the touch with motion blur */
-.bloom { position: absolute; z-index: 9; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; border: 10px solid var(--wc); pointer-events: none; animation: bloom .8s cubic-bezier(.5, 0, .2, 1) forwards; }
-@keyframes bloom { 0% { transform: scale(.2); filter: blur(0); opacity: 1; } 60% { filter: blur(6px); opacity: .8; } 100% { transform: scale(14); filter: blur(14px); opacity: 0; } }
-
 /* landscape: crate fills the phone */
 .land { position: fixed; inset: 0; width: 100vw; height: 100dvh; border-radius: 0; padding: 0; z-index: 50; }
 .land .screen { border-radius: 0; }
 .land .top { padding-top: 14px; }
 .land .title { font-size: 28px; }
 .land .dots, .land .crew { display: none; }
+
+/* mood glow */
+.mood { position: absolute; inset: -20%; z-index: 0; pointer-events: none;
+  background: radial-gradient(70% 45% at 50% 105%, var(--m1), transparent 70%), radial-gradient(60% 40% at 50% 20%, var(--m2), transparent 70%);
+  transition: background 1.4s ease, transform .3s ease-out; animation: breathe2 9s ease-in-out infinite; }
+@keyframes breathe2 { 0%,100% { opacity: .8; } 50% { opacity: 1; } }
+.whisper { margin: 14px 0 0; font-size: 16px; line-height: 1.4; font-weight: 300; color: var(--sub); opacity: .85; max-width: 280px; }
