@@ -12,7 +12,7 @@ type Mode = 'spines' | 'fan' | 'detail';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const buzz = (ms = 8) => { try { navigator.vibrate?.(ms); } catch {} };
 
-export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompact }: { items: CrateItem[]; tilt: { x: number; y: number }; kind: 'Music' | 'Movies'; wide?: boolean; onPlay?: (i: number) => void; onCompact?: (v: boolean) => void }) {
+export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompact, scrollY = 0 }: { items: CrateItem[]; tilt: { x: number; y: number }; kind: 'Music' | 'Movies'; wide?: boolean; onPlay?: (i: number) => void; onCompact?: (v: boolean) => void; scrollY?: number }) {
   const [mode, setMode] = useState<Mode>('spines');
   const [pos, setPos] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -99,7 +99,7 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
 
   return (
     <div className={`${s.wrap} ${s[mode]} ${wide ? s.wide : ''}`}>
-      <div className={s.stage} onPointerDown={down} onPointerMove={move} onPointerUp={e => up(e)} onPointerCancel={e => up(e)}
+      <div className={s.stage} style={mode === 'detail' ? ({ ['--k' as any]: clamp(scrollY / 200, 0, 1), height: 300 - 196 * clamp(scrollY / 200, 0, 1) } as any) : undefined} onPointerDown={down} onPointerMove={move} onPointerUp={e => up(e)} onPointerCancel={e => up(e)}
         onWheel={e => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; setPos(p => clamp(p + d / (SP * 3), 0, max)); clearTimeout((g.current as any).w); (g.current as any).w = setTimeout(() => glide(pos, 0), 120); }}>
         {items.map((it, i) => {
           const d = i - pos;
@@ -159,19 +159,24 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
           <div className={s.dTitle}>{cur.title}</div>
           <div className={s.dSub}>{cur.sub}</div>
           <div className={s.tags}>{cur.tags.map(t => <span key={t}>{t}</span>)}</div>
+          <div className={s.actions}>
+            <button id="crate-play" className={s.primary} onClick={() => { buzz(30); onPlay?.(idx); }}>{cur.cta}</button>
+            <button className={s.ghost} onClick={() => { setMode('fan'); buzz(); }}>Back to crate</button>
+          </div>
           <div className={s.tabs}>
-            {['About', 'Details', kind === 'Music' ? 'Tracks' : 'Cast'].map((n, k) => (
+            {[kind === 'Music' ? 'Tracks' : 'Cast', 'About', 'Details'].map((n, k) => (
               <button key={n} className={tab === k ? s.tabOn : ''} onClick={() => { setTab(k); buzz(); }}>{n}</button>
             ))}
           </div>
           <div className={s.panel} key={tab}>
-            {tab === 0 && <p>{cur.notes[0]}</p>}
-            {tab === 1 && cur.facts.map(([k, v]) => <div key={k} className={s.row}><span>{k}</span><b>{v}</b></div>)}
-            {tab === 2 && cur.notes.slice(1).map((n, k) => <div key={k} className={s.row}><span>{n}</span></div>)}
-          </div>
-          <div className={s.actions}>
-            <button id="crate-play" className={s.primary} onClick={() => { buzz(30); onPlay?.(idx); }}>{cur.cta}</button>
-            <button className={s.ghost} onClick={() => { setMode('fan'); buzz(); }}>Back to crate</button>
+            {tab === 0 && cur.notes.slice(1).map((n, k) => {
+              const [name, time] = n.split('   ');
+              return kind === 'Music'
+                ? <button key={k} className={`${s.row} ${s.track}`} onClick={() => { buzz(14); onPlay?.(idx); }}><span><i>{k + 1}</i>{name.replace(/^\d+\.\s*/, '')}</span><b>{time}</b></button>
+                : <div key={k} className={s.row}><span>{name}</span></div>;
+            })}
+            {tab === 1 && <p>{cur.notes[0]}</p>}
+            {tab === 2 && cur.facts.map(([k, v]) => <div key={k} className={s.row}><span>{k}</span><b>{v}</b></div>)}
           </div>
         </div>
       ) : (

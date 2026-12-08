@@ -79,6 +79,7 @@ export default function HandsetBasic() {
   const [vibe, setVibe] = useState<[string, string] | null>(null);
   const [ambient, setAmbient] = useState('Now playing');
   const [compact, setCompact] = useState(false);
+  const [scrollY, setScrollY] = useState(0);
   const contentRef = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState<Tilt>({ x: 0, y: 0 });
   const [needsPerm, setNeedsPerm] = useState(false);
@@ -114,7 +115,7 @@ export default function HandsetBasic() {
     const p = local(screenRef.current?.getBoundingClientRect(), cx, cy);
     setWave({ ...p, color: LIGHT[to] ? BG.light : BG.dark, key: Date.now() });
     buzz(14);
-    setTimeout(() => { setScreen(to); setIdx(0); setCompact(false); }, 560);
+    setTimeout(() => { setScreen(to); setIdx(0); setCompact(false); setScrollY(0); }, 560);
     setTimeout(() => setWave(null), 1100);
   }, [screen, wave]);
 
@@ -233,7 +234,7 @@ export default function HandsetBasic() {
             <span className={s.crewDot} />{crew ? 'Anna is coming' : 'Crew'}
           </button>
 
-          <div className={s.content} key={screen} ref={contentRef} onScroll={e => { if (screen === 'Journey' || screen === 'Light' || screen === 'Seat') setCompact((e.currentTarget as HTMLDivElement).scrollTop > 40); }}>
+          <div className={s.content} key={screen} ref={contentRef} onScroll={e => { const y = (e.currentTarget as HTMLDivElement).scrollTop; setScrollY(y); if (screen === 'Journey' || screen === 'Light' || screen === 'Seat') setCompact(y > 40); else if (y > 20) setCompact(true); }}>
             {screen === 'Journey' && (
               <>
                 <header className={`${s.top} ${s.sticky} ${compact ? s.topCompact : ''}`}>
@@ -265,11 +266,11 @@ export default function HandsetBasic() {
 
             {(screen === 'Music' || screen === 'Movies') && (
               <>
-                <header className={`${s.top} ${compact ? s.topCompact : ''}`}>
+                <header className={`${s.top} ${s.sticky} ${compact ? s.topCompact : ''}`}>
                   <div className={s.eyebrow}>{screen === 'Music' ? 'Your crate · ' + items.length + ' records' : 'Tonight’s shelf · ' + items.length + ' titles'}</div>
                   <h2 className={s.title}><b>{screen}</b></h2>
                 </header>
-                <Crate items={items} tilt={tilt} kind={screen} wide={land} onCompact={setCompact} onPlay={i => setNp({ list: items, i, kind: screen as 'Music' | 'Movies', playing: true, t: 0 })} />
+                <Crate items={items} tilt={tilt} kind={screen} wide={land} scrollY={scrollY} onCompact={setCompact} onPlay={i => setNp({ list: items, i, kind: screen as 'Music' | 'Movies', playing: true, t: 0 })} />
               </>
             )}
 
