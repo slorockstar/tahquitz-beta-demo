@@ -12,32 +12,32 @@ const buzz = (p: number | number[] = 8) => { try { navigator.vibrate?.(p as any)
 type Props = { kind: 'Music' | 'Movies'; art: string; k: number; playing: boolean; onToggle: (play: boolean) => void; onSeek?: (sec: number) => void };
 
 export default function Deck({ kind, art, k, playing, onToggle, onSeek }: Props) {
-  const box = (z: number) => ({ transform: `translateZ(${z}px) translate(${-95 * k}px, ${-4 * k}px) scale(${1 - 0.5 * k})` });
+  const box = (z: number) => ({ opacity: Math.max(0, 1 - k * 1.8), pointerEvents: k > 0.5 ? 'none' as const : undefined, transform: `translateZ(${z}px) translate(${-95 * k}px, ${-4 * k}px) scale(${1 - 0.5 * k})` });
   return kind === 'Music' ? <Turntable art={art} box={box} playing={playing} onToggle={onToggle} /> : <Reel art={art} box={box} playing={playing} onToggle={onToggle} onSeek={onSeek} />;
 }
 
 function Turntable({ art, box, playing, onToggle }: { art: string; box: (z: number) => any; playing: boolean; onToggle: (p: boolean) => void }) {
   const [out, setOut] = useState(true);         // record slid out of the sleeve
   const [dx, setDx] = useState(0);              // live drag of the record
-  const [arm, setArm] = useState(playing ? 30 : 0); // tonearm angle (0 = rest, ~30 = on the record)
+  const [arm, setArm] = useState(playing ? 22 : -14); // tonearm angle (0 = rest, ~30 = on the record)
   const [armDrag, setArmDrag] = useState(false);
   const pivot = useRef<HTMLSpanElement>(null);
   const rec = useRef<{ x: number } | null>(null);
 
-  useEffect(() => { if (!armDrag) setArm(playing && out ? 30 : 0); }, [playing, out]); // eslint-disable-line
+  useEffect(() => { if (!armDrag) setArm(playing && out ? 22 : -14); }, [playing, out]); // eslint-disable-line
 
   const armMove = (e: React.PointerEvent) => {
     if (!armDrag) return;
     const r = pivot.current!.getBoundingClientRect();
     const a = Math.atan2(r.left + r.width / 2 - e.clientX, e.clientY - (r.top + r.height / 2)) * 57.3;
-    const v = clamp(a, 0, 40);
-    if ((v > 18) !== (arm > 18)) buzz(v > 18 ? 6 : 4);
+    const v = clamp(a, -16, 32);
+    if ((v > 10) !== (arm > 10)) buzz(v > 10 ? 6 : 4);
     setArm(v);
   };
   const armUp = (e: React.PointerEvent) => {
     e.stopPropagation(); setArmDrag(false);
-    const on = arm > 18 && out;
-    setArm(on ? 30 : 0);
+    const on = arm > 10 && out;
+    setArm(on ? 22 : -14);
     if (on && !playing) { buzz([4, 30, 12]); onToggle(true); }       // needle drop
     if (!on && playing) { buzz(10); onToggle(false); }
   };
@@ -89,7 +89,7 @@ function Reel({ art, box, playing, onToggle, onSeek }: { art: string; box: (z: n
     const tick = (now: number) => {
       const dt = (now - last) / 1000; last = now;
       if (!g.current) {
-        const base = playing ? 140 : 0;
+        const base = playing ? 36 : 0; // a gentle, cinematic turn
         vel.current += (base - vel.current) * Math.min(1, dt * 3);
         if (Math.abs(vel.current) > 0.5) setRot(r => r + vel.current * dt);
       }

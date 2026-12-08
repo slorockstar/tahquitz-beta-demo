@@ -1,4 +1,4 @@
-.edge { position: absolute; z-index: 14; top: 90px; bottom: 120px; right: 0; width: 30px; touch-action: none; cursor: ns-resize; }
+.edge { position: absolute; z-index: 14; top: 330px; bottom: 140px; right: 0; width: 18px; touch-action: none; cursor: ns-resize; }
 .volPill { position: absolute; right: 8px; top: 50%; width: 10px; height: 180px; margin-top: -90px; border-radius: 999px; overflow: hidden; opacity: .25;
   background: color-mix(in srgb, var(--fg) 18%, transparent);
   transition: width var(--dur-spatial-fast) var(--ease-spatial-fast), opacity var(--dur-effects) var(--ease-effects), right var(--dur-spatial-fast) var(--ease-spatial-fast); }

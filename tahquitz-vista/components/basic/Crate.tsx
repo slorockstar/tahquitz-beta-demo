@@ -118,7 +118,7 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
             const near = Math.min(ad, 1);
             const x = d * (wide ? 44 : 30) + sign * near * (wide ? 110 : 70);
             const ry = (mode === 'detail' ? 0 : -sign * near * 62) + flip * (1 - near * 0.5);
-            const tz = (1 - near) * 70 - ad * 8;
+            const tz = mode === 'detail' ? 0 : (1 - near) * 70 - ad * 8;
             t = `translateX(${x}px) translateZ(${tz}px) rotateY(${ry}deg)`;
             z = 100 - Math.round(ad * 2); w = COVER;
             if (mode === 'detail' && Math.round(d) !== 0) op = 0;
@@ -133,6 +133,11 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
             </div>
           );
         })}
+        {mode === 'detail' && cur && (
+          <div className={s.heroTitle} style={{ opacity: clamp((k - 0.45) * 2.2, 0, 1), transform: `translateX(${(1 - k) * 30}px)` }}>
+            <b>{cur.title}</b><span>{cur.sub}</span>
+          </div>
+        )}
         {mode === 'detail' && cur && (
           <Deck key={cur.id} kind={kind} art={cur.art} k={k} playing={playing && nowId === cur.id}
             onToggle={p => onToggle?.(idx, p)} onSeek={onSeek} />

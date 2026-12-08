@@ -131,3 +131,9 @@
 .track i { font-style: normal; width: 18px; opacity: .45; }
 .track b { font-weight: 400; opacity: .55; }
 .track:active { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+
+/* compressed hero: title docks beside the small cover so it's never hidden */
+.detail .stage { perspective: none; }
+.heroTitle { position: absolute; left: calc(50% - 30px); right: 20px; top: 24px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+.heroTitle b { font-size: 20px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.heroTitle span { font-size: 13px; color: var(--sub); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
