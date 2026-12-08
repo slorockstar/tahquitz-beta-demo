@@ -10,6 +10,7 @@ import { B_ALBUMS as ALBUMS, B_FILMS as FILMS } from './basicLibrary';
 import Crate, { type CrateItem } from './Crate';
 import Seat from './Seat';
 import Globe from './Globe';
+import NowPlaying, { type NP, vibeFrom, durOf } from './NowPlaying';
 
 type Tilt = { x: number; y: number };
 type Screen = 'Journey' | 'Music' | 'Movies' | 'Light' | 'Seat';
@@ -47,6 +48,15 @@ const KM = 6200;
 const BELOW: [number, string][] = [[0, 'Germany'], [0.08, 'Belgium'], [0.13, 'the English Channel'], [0.19, 'Ireland'], [0.28, 'the North Atlantic'], [0.5, 'the sea south of Greenland'], [0.64, 'the Labrador Sea'], [0.77, 'Newfoundland'], [0.87, 'Nova Scotia'], [0.95, 'Long Island']];
 const belowAt = (p: number) => [...BELOW].reverse().find(b => p >= b[0])![1];
 const localAt = (p: number) => { const lon = 8.57 + (-73.78 - 8.57) * p; const d = new Date(Date.now() + (lon / 15) * 3600e3); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+// Ambient styles (like a car's ambient themes): a wallpaper gradient + two mood colours. "Now playing" follows the media.
+const STYLES: { n: string; bg: string; m: [string, string] }[] = [
+  { n: 'Now playing', bg: 'conic-gradient(from 200deg, #ff9a5a, #6a5cff, #2fd1c5, #ff9a5a)', m: ['', ''] },
+  { n: 'Polar night', bg: 'linear-gradient(180deg, #0b1d5a, #3b4fd8 60%, #7fa6ff)', m: ['rgba(90,120,255,.45)', 'rgba(20,40,140,.4)'] },
+  { n: 'High surf', bg: 'linear-gradient(160deg, #04324a, #0f8fb3 55%, #bff3ff)', m: ['rgba(40,190,230,.45)', 'rgba(10,80,120,.35)'] },
+  { n: 'Mystical coast', bg: 'linear-gradient(180deg, #3a2a6b, #c86b9a 50%, #ffb27a)', m: ['rgba(255,150,120,.45)', 'rgba(150,90,200,.35)'] },
+  { n: 'Colourful clouds', bg: 'radial-gradient(circle at 30% 60%, #ff3d9a, transparent 50%), radial-gradient(circle at 70% 40%, #4f6bff, transparent 50%), #1a0f3d', m: ['rgba(255,70,160,.45)', 'rgba(80,110,255,.4)'] },
+  { n: 'Northern lights', bg: 'linear-gradient(180deg, #021a24, #0b6b55 50%, #3dffb0)', m: ['rgba(60,255,170,.4)', 'rgba(10,90,80,.35)'] },
+];
 const STARS = Array.from({ length: 26 }, (_, i) => ({ x: (i * 73) % 340, y: (i * 131) % 230, r: ((i * 7) % 3) * 0.4 + 0.4, d: (i % 7) * 0.6 }));
 
 
@@ -64,6 +74,10 @@ export default function HandsetBasic() {
   const [breakfast, setBreakfast] = useState('');
   const [arrived, setArrived] = useState(false);
   const [demo, setDemo] = useState(false);
+  const [np, setNp] = useState<NP | null>(null);
+  const [vol, setVol] = useState(0.6);
+  const [vibe, setVibe] = useState<[string, string] | null>(null);
+  const [ambient, setAmbient] = useState('Now playing');
   const [tilt, setTilt] = useState<Tilt>({ x: 0, y: 0 });
   const [needsPerm, setNeedsPerm] = useState(false);
   const [screen, setScreen] = useState<Screen>('Journey');
@@ -152,6 +166,14 @@ export default function HandsetBasic() {
     setLightLvl(v);
   }
 
+  useEffect(() => {
+    if (!np?.playing) return;
+    const t = setInterval(() => setNp(n => { if (!n) return n; const d = durOf(n); return n.t + 1 >= d ? { ...n, i: (n.i + 1) % n.list.length, t: 0 } : { ...n, t: n.t + 1 }; }), 1000);
+    return () => clearInterval(t);
+  }, [np?.playing]);
+  const npArt = np?.list[np.i]?.art;
+  useEffect(() => { if (npArt) vibeFrom(npArt).then(setVibe); else setVibe(null); }, [npArt]);
+
   async function enableMotion() {
     try { await (window as any).DeviceOrientationEvent.requestPermission(); } catch {}
     base.current = null; setNeedsPerm(false); buzz(20);
@@ -192,7 +214,17 @@ export default function HandsetBasic() {
           }}
         >
           {/* one quiet, breathing glow — the mood of the screen (sunset horizon on Journey, lamp colour on Light) */}
-          <div className={s.mood} style={{ ['--m1' as any]: MOOD[screen][0], ['--m2' as any]: screen === 'Light' ? `rgba(${warmth === 'Cool' ? '160,205,255' : warmth === 'Neutral' ? '255,236,200' : '255,180,90'},${0.15 + lightLvl * 0.45})` : MOOD[screen][1], transform: par(-0.4) }} />
+          {(() => {
+            const st = STYLES.find(x => x.n === ambient)!;
+            const follow = ambient === 'Now playing' && np && vibe;
+            const m1 = follow ? vibe![0] : ambient !== 'Now playing' ? st.m[0] : MOOD[screen][0];
+            const m2 = screen === 'Light' && !follow && ambient === 'Now playing' ? `rgba(${warmth === 'Cool' ? '160,205,255' : warmth === 'Neutral' ? '255,236,200' : '255,180,90'},${0.15 + lightLvl * 0.45})` : follow ? vibe![1] : ambient !== 'Now playing' ? st.m[1] : MOOD[screen][1];
+            return (<>
+              {follow && <div className={s.wall} key={npArt} style={{ backgroundImage: `url("${npArt}")`, opacity: np!.playing ? 0.38 : 0.2 }} />}
+              {ambient !== 'Now playing' && <div className={s.wall} key={ambient} style={{ background: st.bg, opacity: 0.32 }} />}
+              <div className={`${s.mood} ${follow && np!.playing ? s.moodPulse : ''}`} style={{ ['--m1' as any]: m1, ['--m2' as any]: m2, transform: par(-0.4) }} />
+            </>);
+          })()}
 
           {/* crew call shortcut — always one tap away */}
           <button id="crew-call" className={`${s.crew} ${crew ? s.crewOn : ''}`} onPointerDown={e => e.stopPropagation()} onClick={callCrew} aria-pressed={crew}>
@@ -235,7 +267,7 @@ export default function HandsetBasic() {
                   <div className={s.eyebrow}>{screen === 'Music' ? 'Your crate · ' + items.length + ' records' : 'Tonight’s shelf · ' + items.length + ' titles'}</div>
                   <h2 className={s.title}><b>{screen}</b></h2>
                 </header>
-                <Crate items={items} tilt={tilt} kind={screen} wide={land} />
+                <Crate items={items} tilt={tilt} kind={screen} wide={land} onPlay={i => setNp({ list: items, i, kind: screen as 'Music' | 'Movies', playing: true, t: 0 })} />
               </>
             )}
 
@@ -266,6 +298,17 @@ export default function HandsetBasic() {
                   {([['Read', 0.85], ['Dine', 0.55], ['Relax', 0.3], ['Off', 0]] as const).map(([n, v]) => (
                     <button key={n} id={`scene-${n.toLowerCase()}`} className={s.chip} onPointerDown={e => e.stopPropagation()} onClick={() => { setLightLvl(v); buzz(); }}>{n}</button>
                   ))}
+                </div>
+                <div className={s.styles}>
+                  <div className={s.stylesHead}>Ambient style</div>
+                  <div className={s.stylesRow} onPointerDown={e => e.stopPropagation()}>
+                    {STYLES.map(st => (
+                      <button key={st.n} id={`style-${st.n.toLowerCase().replace(/ /g, '-')}`} className={`${s.styleCard} ${ambient === st.n ? s.styleOn : ''}`}
+                        style={{ background: st.n === 'Now playing' && npArt ? `center / cover url("${npArt}")` : st.bg }} onClick={() => { setAmbient(st.n); buzz(); }}>
+                        <span>{st.n}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </>
             )}
@@ -357,6 +400,8 @@ export default function HandsetBasic() {
               <button className={`${s.chip} ${s.chipOn}`} onClick={() => { setArrived(false); setProgress(0.42); buzz(); }}>Thank you</button>
             </div>
           )}
+
+          <NowPlaying np={np} setNp={setNp} vol={vol} setVol={setVol} onMap={() => go('Journey')} />
 
           {/* demo moments */}
           <button id="demo-toggle" className={s.demoBtn} onPointerDown={e => e.stopPropagation()} onClick={() => setDemo(d => !d)} aria-label="Demo moments">◎</button>

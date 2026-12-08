@@ -38,3 +38,25 @@ export const PHOTOS: string[] = [
   "double_exposure",
   "wild_horizon"
 ];
+
+// Original-library art paths that do not exist in /public (fall back to generated covers).
+export const MISSING: string[] = [
+  "/handset/lib/a_atlas.jpg",
+  "/handset/lib/a_coastline.jpg",
+  "/handset/lib/a_gold_rush.jpg",
+  "/handset/lib/a_night_market.jpg",
+  "/handset/lib/a_desert_bloom.jpg",
+  "/handset/lib/a_focus_flow.jpg",
+  "/handset/lib/a_lantern_live.jpg",
+  "/handset/lib/a_sky_songs.jpg",
+  "/handset/lib/glass_meridian.jpg",
+  "/handset/lib/saffron_road.jpg",
+  "/handset/lib/north_of_quiet.jpg",
+  "/handset/lib/paper_moons.jpg",
+  "/handset/lib/midnight_ritz.jpg",
+  "/handset/lib/iron_tide.jpg",
+  "/handset/lib/autumn_kyoto.jpg",
+  "/handset/lib/solar_wind.jpg",
+  "/handset/lib/little_lighthouse.jpg",
+  "/handset/lib/velvet_alibi.jpg"
+];

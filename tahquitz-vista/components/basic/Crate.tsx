@@ -12,7 +12,7 @@ type Mode = 'spines' | 'fan' | 'detail';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const buzz = (ms = 8) => { try { navigator.vibrate?.(ms); } catch {} };
 
-export default function Crate({ items, tilt, kind, wide = false }: { items: CrateItem[]; tilt: { x: number; y: number }; kind: 'Music' | 'Movies'; wide?: boolean }) {
+export default function Crate({ items, tilt, kind, wide = false, onPlay }: { items: CrateItem[]; tilt: { x: number; y: number }; kind: 'Music' | 'Movies'; wide?: boolean; onPlay?: (i: number) => void }) {
   const [mode, setMode] = useState<Mode>('spines');
   const [pos, setPos] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -167,7 +167,7 @@ export default function Crate({ items, tilt, kind, wide = false }: { items: Crat
             {tab === 2 && cur.notes.slice(1).map((n, k) => <div key={k} className={s.row}><span>{n}</span></div>)}
           </div>
           <div className={s.actions}>
-            <button className={s.primary} onClick={() => buzz(30)}>{cur.cta}</button>
+            <button id="crate-play" className={s.primary} onClick={() => { buzz(30); onPlay?.(idx); }}>{cur.cta}</button>
             <button className={s.ghost} onClick={() => { setMode('fan'); buzz(); }}>Back to crate</button>
           </div>
         </div>
