@@ -148,6 +148,7 @@ function Platter({ art, kind, playing, onSeek }: { art: string; kind: 'Music' | 
         {kind === 'Movies' && [0, 1, 2, 3, 4, 5].map(i => <i key={i} className={s.spoke} style={{ transform: `rotate(${i * 60}deg) translateY(-84px)` }} />)}
         <b style={{ backgroundImage: `url("${art}")` }} />
       </div>
+      {kind === 'Movies' && <span className={`${s.poster} ${playing ? s.posterLit : ''}`} style={{ backgroundImage: `url("${art}")` }} />}
       {kind === 'Music' && <span className={s.toneArm} style={{ transform: `rotate(${playing ? 24 : 4}deg)` }} />}
       {shift !== 0 && <span className={s.shift}>{shift > 0 ? '⏩' : '⏪'} {fmtS(shift)}</span>}
     </div>

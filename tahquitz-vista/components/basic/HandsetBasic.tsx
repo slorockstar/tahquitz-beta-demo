@@ -9,6 +9,7 @@ import { fmtMins, fmtSecs } from '@/components/dashboard/firstLibrary';
 import { B_ALBUMS as ALBUMS, B_FILMS as FILMS } from './basicLibrary';
 import Crate, { type CrateItem } from './Crate';
 import Seat from './Seat';
+import Orbit from './Orbit';
 import Globe from './Globe';
 import NowPlaying, { type NP, vibeFrom, durOf } from './NowPlaying';
 
@@ -321,14 +322,7 @@ export default function HandsetBasic() {
             {screen === 'Seat' && <Seat tilt={tilt} preset={seatPreset} />}
           </div>
 
-          <nav className={s.dots}>
-            {SCREENS.map(n => (
-              <button key={n} id={`nav-${n.toLowerCase()}`} aria-label={n} className={`${s.dot} ${screen === n ? s.dotOn : ''}`}
-                onPointerDown={e => e.stopPropagation()} onClick={e => go(n, e.clientX, e.clientY)}>
-                <span className={s.dotLbl}>{n}</span>
-              </button>
-            ))}
-          </nav>
+          {!(land && (screen === 'Music' || screen === 'Movies')) && <Orbit items={SCREENS} current={screen} onGo={go} tilt={tilt} />}
 
           {wave && (
             <div className={s.wave} key={wave.key} style={{ ['--wc' as any]: wave.color }}>

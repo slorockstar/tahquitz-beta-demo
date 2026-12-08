@@ -1,4 +1,4 @@
-.edge { position: absolute; z-index: 14; top: 330px; bottom: 140px; right: 0; width: 18px; touch-action: none; cursor: ns-resize; }
+.edge { position: absolute; z-index: 14; top: 330px; bottom: 170px; right: 0; width: 18px; touch-action: none; cursor: ns-resize; }
 .volPill { position: absolute; right: 8px; top: 50%; width: 10px; height: 180px; margin-top: -90px; border-radius: 999px; overflow: hidden; opacity: .25;
   background: color-mix(in srgb, var(--fg) 18%, transparent);
   transition: width var(--dur-spatial-fast) var(--ease-spatial-fast), opacity var(--dur-effects) var(--ease-effects), right var(--dur-spatial-fast) var(--ease-spatial-fast); }
@@ -7,7 +7,7 @@
 .volPill b { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 12px; color: var(--bg2); opacity: 0; transition: opacity .2s; }
 .volOn b { opacity: 1; }
 
-.mini { position: absolute; z-index: 9; left: 16px; right: 16px; bottom: 66px; display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 8px; border: 0; border-radius: 999px; cursor: pointer; text-align: left;
+.mini { position: absolute; z-index: 9; left: 16px; right: 16px; bottom: 150px; display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 8px; border: 0; border-radius: 999px; cursor: pointer; text-align: left;
   color: var(--fg); font: inherit; background: color-mix(in srgb, var(--bg1) 72%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   box-shadow: 0 18px 40px -14px rgba(0,0,0,.5); animation: rise var(--dur-spatial) var(--ease-spatial) both; }
 @keyframes rise { from { transform: translateY(40px) scale(.9); opacity: 0; } }
@@ -88,3 +88,11 @@
 .shift { position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 8px 14px; border-radius: 999px; background: rgba(0,0,0,.6); backdrop-filter: blur(8px);
   font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; animation: rise .35s cubic-bezier(.3,1.6,.5,1) both; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .full, .closing, .orbs i, .platter { animation: none; } }
+
+/* movies: the poster sits on top, the reel turns behind it (peeking out lower-right) */
+.reelP .disc { inset: 70px -10px -10px 70px; }
+.poster { position: absolute; left: -6px; top: -14px; width: 196px; height: 196px; border-radius: 22px; background-size: cover; background-position: center; pointer-events: none;
+  box-shadow: 0 30px 60px -18px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.15); transition: transform .7s cubic-bezier(.3,1.5,.5,1), filter .5s;
+  transform: rotate(-4deg); filter: saturate(.8) brightness(.85); }
+.posterLit { transform: rotate(-2deg) translateY(-4px); filter: none; }
+.held .poster { transform: rotate(-6deg) translate(-6px, -4px); }

@@ -1,0 +1,35 @@
+/* Half solar-system menu at the bottom: thumb-swipe the arc. */
+.orbit { position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: 150px; overflow: hidden; touch-action: none; cursor: grab;
+  border-radius: 0 0 44px 44px;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 34%); mask-image: linear-gradient(180deg, transparent, #000 34%); }
+.drag { cursor: grabbing; }
+.sky { position: absolute; inset: 0; pointer-events: none; transition: transform .6s var(--ease-spatial); }
+.sky i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: var(--fg); opacity: .25; animation: twinkle 3s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity: .7; scale: 1.6; } }
+.sun { position: absolute; left: 50%; top: 210px; width: 200px; height: 200px; margin-left: -100px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,190,90,.55), rgba(255,140,60,.18) 45%, transparent 70%); animation: breathe 6s ease-in-out infinite; }
+@keyframes breathe { 50% { scale: 1.12; opacity: .8; } }
+.ring { position: absolute; left: 50%; top: 50px; width: 420px; height: 420px; border-radius: 50%; pointer-events: none; transform-origin: 50% 50%;
+  border: 1px dashed color-mix(in srgb, var(--fg) 22%, transparent); transition: transform .7s var(--ease-spatial); }
+.ring2 { top: 100px; width: 320px; height: 320px; border-style: solid; border-color: color-mix(in srgb, var(--fg) 10%, transparent); }
+.drag .ring, .drag .arm, .drag .planet { transition: none; }
+.arm { position: absolute; left: 50%; top: 260px; width: 0; height: 0; transition: transform .75s var(--ease-spatial, cubic-bezier(.3,1.5,.5,1)); }
+.slot { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.planet { position: absolute; left: -26px; top: -236px; width: 52px; height: 52px; border: 0; border-radius: 50%; padding: 0; cursor: pointer; font: inherit; color: var(--fg);
+  box-shadow: inset -8px -10px 16px rgba(0,0,0,.35), inset 6px 6px 12px rgba(255,255,255,.35), 0 10px 22px -8px rgba(0,0,0,.5);
+  transition: transform .75s var(--ease-spatial, cubic-bezier(.3,1.5,.5,1)), opacity .4s, box-shadow .4s; }
+.planet em { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); font-style: normal; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; opacity: 0; transition: opacity .3s; }
+.on { box-shadow: inset -8px -10px 16px rgba(0,0,0,.3), inset 6px 6px 12px rgba(255,255,255,.4), 0 0 0 3px color-mix(in srgb, var(--fg) 35%, transparent), 0 0 30px 4px rgba(255,190,90,.45); }
+.on em { opacity: .9; }
+.moon { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #e9edf2; opacity: 0;
+  box-shadow: 0 0 6px rgba(255,255,255,.6); }
+.on .moon { opacity: 1; animation: moon 4s linear infinite; }
+@keyframes moon { from { transform: rotate(0) translateX(38px); } to { transform: rotate(360deg) translateX(38px); } }
+.p0 { background: radial-gradient(circle at 35% 30%, #9fd3ff, #2a6fd6 55%, #0b2a6b); }           /* Flight: blue earth */
+.p1 { background: radial-gradient(circle at 35% 30%, #ffd59e, #ff8a3d 55%, #8a2c0d); }           /* Music: warm */
+.p2 { background: radial-gradient(circle at 35% 30%, #e7d0ff, #8a5cf0 55%, #2d1466); }           /* Movies: violet */
+.p3 { background: radial-gradient(circle at 35% 30%, #fff6c8, #ffc23d 55%, #a0620a); }           /* Light: sun-gold */
+.p4 { background: radial-gradient(circle at 35% 30%, #c8fff0, #3cc6a8 55%, #0b5546); }           /* Seat: teal */
+.p2::after { content: ''; position: absolute; left: -10px; right: -10px; top: 50%; height: 10px; margin-top: -5px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.45); transform: rotate(-18deg); pointer-events: none; }      /* a ring planet */
+@media (prefers-reduced-motion: reduce) { .sky i, .sun, .on .moon { animation: none; } }
