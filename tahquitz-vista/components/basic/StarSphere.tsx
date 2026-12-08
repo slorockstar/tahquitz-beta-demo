@@ -5,13 +5,16 @@
 // Gestures: drag to turn (springs back to the plane), touch pushes stars aside like liquid,
 // pinch / double-tap to dive in, hold a gold moment to peek. Tilt gently turns the sphere.
 import { useEffect, useRef } from 'react';
-import { geoInterpolate } from 'd3-geo';
+import { geoInterpolate, geoContains } from 'd3-geo';
+import { feature } from 'topojson-client';
+import land110 from 'world-atlas/land-110m.json';
+const LAND = feature(land110 as any, (land110 as any).objects.land) as any;
 
 type LL = [number, number];
 const FRA: LL = [8.57, 50.03];
 const JFK: LL = [-73.78, 40.64];
 const route = geoInterpolate(FRA, JFK);
-const N = 1400;
+const N = 2200;
 const D = Math.PI / 180;
 
 const vec = ([lon, lat]: LL) => [Math.cos(lat * D) * Math.sin(lon * D), Math.sin(lat * D), Math.cos(lat * D) * Math.cos(lon * D)];
@@ -30,6 +33,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
     finger: null as null | { x: number; y: number }, pts: new Map<number, { x: number; y: number }>(), d0: 0, z0: 1,
     last: { x: 0, y: 0 }, moved: 0, press: 0 as any, peeking: false,
     P: new Float32Array(N * 3), ox: new Float32Array(N), oy: new Float32Array(N), vx: new Float32Array(N), vy: new Float32Array(N),
+    land: new Uint8Array(N), tw: new Float32Array(N), meteors: [] as { x: number; y: number; vx: number; vy: number; life: number }[], nextM: 2,
     sx: new Float32Array(N), sy: new Float32Array(N), delay: new Float32Array(N), mpos: [] as { x: number; y: number; z: number }[],
   });
 
@@ -41,6 +45,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
       const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = ga * i;
       s.P[i * 3] = Math.cos(th) * r; s.P[i * 3 + 1] = y; s.P[i * 3 + 2] = Math.sin(th) * r;
       const a = Math.random() * 7, d = 1.6 + Math.random() * 2.4;
+      s.land[i] = geoContains(LAND, [Math.atan2(s.P[i * 3], s.P[i * 3 + 2]) / D, Math.asin(y) / D]) ? 1 : 0; s.tw[i] = Math.random() * 7;
       s.sx[i] = Math.cos(a) * d; s.sy[i] = Math.sin(a) * d; s.delay[i] = Math.random() * 0.6;
     }
     s.t0 = performance.now();
@@ -89,11 +94,29 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
         const ang = Math.acos(Math.max(-1, Math.min(1, z)));
         const wave = Math.sin(time * 1.3 - ang * 4.5);
         const depth = (z + 0.15) / 1.15;
-        const r = (0.5 + depth * 1.3) * (1 + wave * 0.32) * unit;
-        ctx.globalAlpha = Math.min(1, (0.18 + depth * 0.75) * (0.75 + wave * 0.25)) * k;
+        const settle = Math.min(1, Math.max(0, (time - 1.8) / 1.6)); // continents emerge after the gather
+        const L = s.land[i] ? 1 + settle * 0.55 : 1 - settle * 0.45;
+        const twinkle = s.land[i] ? 1 : 0.7 + 0.3 * Math.sin(time * 2 + s.tw[i]);
+        const r = (0.5 + depth * 1.3) * (1 + wave * 0.32) * L * unit;
+        ctx.globalAlpha = Math.min(1, (0.18 + depth * 0.75) * (0.75 + wave * 0.25) * L * twinkle) * k;
         ctx.fillStyle = '#eaf0ff';
         ctx.beginPath(); ctx.arc(px + s.ox[i], py + s.oy[i], Math.max(0.35, r), 0, 7); ctx.fill();
       }
+
+      // shooting stars: now and then a star breaks free and streaks off
+      if (time > s.nextM) {
+        s.nextM = time + 1.6 + Math.random() * 2.8;
+        const a = Math.random() * 7; s.meteors.push({ x: cx + Math.cos(a) * R * 0.6, y: cy + Math.sin(a) * R * 0.6, vx: Math.cos(a + 0.6) * 240, vy: Math.sin(a + 0.6) * 240, life: 1 });
+      }
+      s.meteors = s.meteors.filter(m => m.life > 0);
+      s.meteors.forEach(m => {
+        const dt = 1 / 60; m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt * 0.9;
+        const tl = 0.12; const gr = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * tl, m.y - m.vy * tl);
+        gr.addColorStop(0, `rgba(235,242,255,${0.9 * m.life})`); gr.addColorStop(1, 'rgba(235,242,255,0)');
+        ctx.globalAlpha = 1; ctx.strokeStyle = gr; ctx.lineWidth = 1.6 * unit; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x - m.vx * tl, m.y - m.vy * tl); ctx.stroke();
+        ctx.fillStyle = `rgba(255,255,255,${m.life})`; ctx.beginPath(); ctx.arc(m.x, m.y, 1.6 * unit, 0, 7); ctx.fill();
+      });
 
       // gold route stream
       const pos = (ll: LL) => { const v = vec(ll); const [x, y, z] = rot(v[0], v[1], v[2]); return { x: cx + x * R * 1.02, y: cy - y * R * 1.02, z }; };
@@ -166,7 +189,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
         if (!s.peeking) { s.off[0] += dx * 0.006 / s.zoom; s.off[1] = Math.max(-1, Math.min(1, s.off[1] + dy * 0.006 / s.zoom)); }
         s.finger = local(e); s.last = { x: e.clientX, y: e.clientY };
       }}
-      onPointerUp={e => { e.stopPropagation(); const s = st.current; s.pts.delete(e.pointerId); clearTimeout(s.press); s.finger = null; if (s.peeking) { s.peeking = false; onPeek(null); } }}
+      onPointerUp={e => { e.stopPropagation(); const s = st.current; { const l = local(e); const vx = (e.clientX - s.last.x), vy = (e.clientY - s.last.y); if (s.moved > 2) s.meteors.push({ x: l.x, y: l.y, vx: vx * 40 || 200, vy: vy * 40, life: 1 }); } s.pts.delete(e.pointerId); clearTimeout(s.press); s.finger = null; if (s.peeking) { s.peeking = false; onPeek(null); } }}
       onPointerCancel={e => { const s = st.current; s.pts.delete(e.pointerId); clearTimeout(s.press); s.finger = null; if (s.peeking) { s.peeking = false; onPeek(null); } }}
       onDoubleClick={() => { const s = st.current; s.zoomT = s.zoomT > 1.5 ? 1 : 2.6; props.current.onZoom?.(s.zoomT); }}
       onWheel={e => { const s = st.current; s.zoomT = Math.max(1, Math.min(3.5, s.zoomT * (e.deltaY > 0 ? 0.9 : 1.1))); props.current.onZoom?.(s.zoomT); }}
