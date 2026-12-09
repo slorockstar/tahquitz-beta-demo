@@ -63,6 +63,7 @@ export default function HandsetNostalgia() {
     : FILMS.map(f => ({ id: f.id, art: f.art, title: f.title, sub: `${f.director} · ${f.year}`, tags: [f.rating, f.genre, fmtMins(f.mins)], facts: [['Director', f.director], ['Runtime', fmtMins(f.mins)], ['Fits the flight', f.mins < LEFT - 40 ? `ends ${fmtMins(LEFT - f.mins)} before landing` : 'longer than time left']], notes: [f.synopsis], cta: 'Watch' }));
 
   const go = useCallback((to: Screen, cx?: number, cy?: number) => {
+    setNp(x => (x?.open ? { ...x, open: false } : x)); // fold the player away so the new room is visible
     if (to === screen || wave) return;
     const r = screenRef.current?.getBoundingClientRect();
     setWave({ x: r && cx != null ? cx - r.left : 190, y: r && cy != null ? cy - r.top : 700, key: Date.now() });
