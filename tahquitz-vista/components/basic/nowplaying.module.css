@@ -96,3 +96,12 @@
   transform: rotate(-4deg); filter: saturate(.8) brightness(.85); }
 .posterLit { transform: rotate(-2deg) translateY(-4px); filter: none; }
 .held .poster { transform: rotate(-6deg) translate(-6px, -4px); }
+
+/* movies: VHS tape under the poster, spools turn as you scrub */
+.tapeBody { position: absolute; left: 30px; right: -20px; bottom: 0; height: 150px; border-radius: 12px;
+  background: linear-gradient(180deg, #2a2a2e, #121214); box-shadow: 0 40px 70px -20px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.12); }
+.tapeWin { position: absolute; left: 56px; right: 24px; bottom: 22px; height: 64px; border-radius: 8px; background: rgba(40,30,25,.7);
+  box-shadow: inset 0 3px 8px rgba(0,0,0,.8), 0 0 0 2px #0a0a0a; display: flex; justify-content: space-between; align-items: center; padding: 0 8px; }
+.tapeSpool { position: relative; width: 56px; height: 56px; border-radius: 50%;
+  background: radial-gradient(circle, #f2f2f2 0 20%, transparent 21%), radial-gradient(circle, #3b2414 0 calc(var(--wound) * 70%), transparent calc(var(--wound) * 70% + 1%)); }
+.tapeSpool i { position: absolute; left: 50%; top: 50%; width: 3px; height: 10px; margin: -5px 0 0 -1.5px; background: #ccc; }

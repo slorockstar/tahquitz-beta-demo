@@ -144,10 +144,15 @@ function Platter({ art, kind, playing, onSeek }: { art: string; kind: 'Music' | 
         if (Math.floor((rot + d) / 30) !== Math.floor(rot / 30)) buzz(3); }}
       onPointerUp={e => { e.stopPropagation(); g.current = null; setHeld(false); setTimeout(() => setShift(0), 800); }}
       onPointerCancel={() => { g.current = null; setHeld(false); }}>
-      <div className={s.disc} style={{ transform: `rotate(${rot}deg)` }}>
-        {kind === 'Movies' && [0, 1, 2, 3, 4, 5].map(i => <i key={i} className={s.spoke} style={{ transform: `rotate(${i * 60}deg) translateY(-84px)` }} />)}
-        <b style={{ backgroundImage: `url("${art}")` }} />
-      </div>
+      {kind === 'Music' ? (
+        <div className={s.disc} style={{ transform: `rotate(${rot}deg)` }}><b style={{ backgroundImage: `url("${art}")` }} /></div>
+      ) : (
+        <div className={s.tapeBody}>
+          <span className={s.tapeWin}>
+            {[0, 1].map(j => <span key={j} className={s.tapeSpool} style={{ transform: `rotate(${rot}deg)`, ['--wound' as any]: j === 0 ? 0.92 : 0.5 }}>{[0, 1, 2, 3, 4, 5].map(i => <i key={i} style={{ transform: `rotate(${i * 60}deg)` }} />)}</span>)}
+          </span>
+        </div>
+      )}
       {kind === 'Movies' && <span className={`${s.poster} ${playing ? s.posterLit : ''}`} style={{ backgroundImage: `url("${art}")` }} />}
       {kind === 'Music' && <span className={s.toneArm} style={{ transform: `rotate(${playing ? 24 : 4}deg)` }} />}
       {shift !== 0 && <span className={s.shift}>{shift > 0 ? '⏩' : '⏪'} {fmtS(shift)}</span>}

@@ -26,7 +26,10 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
   const raf = useRef(0);
   const lastTick = useRef(0);
   const max = items.length - 1;
-  const SPINE = wide ? 18 : 15, COVER = wide ? 170 : 190, R = wide ? 520 : 260;
+  const vhs = kind === 'Movies';
+  const COVER = vhs ? (wide ? 104 : 116) : (wide ? 170 : 190), HGT = vhs ? (wide ? 180 : 200) : COVER;
+  const DEPTH = vhs ? 26 : 9;                         // box thickness → what you see as the spine
+  const SPINE = DEPTH + (vhs ? 3 : 4), R = wide ? 520 : 260;
   const SP = mode === 'spines' ? SPINE : 46; // px per item while dragging
   const idx = clamp(Math.round(pos), 0, max);
   const cur = items[idx];
@@ -98,38 +101,43 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
     glide(pos, c.v * 1.4);
   };
 
-  const flip = clamp(tilt.y * 0.9, -35, 35); // 4D: tilt swings the bin
+  const flip = clamp(tilt.y * 0.9, -35, 35); // 4D: tilt swings every box
+  const lean = clamp(tilt.x * 0.35, -14, 14);
 
   return (
-    <div className={`${s.wrap} ${s[mode]} ${wide ? s.wide : ''}`}>
+    <div className={`${s.wrap} ${s[mode]} ${wide ? s.wide : ''} ${vhs ? s.vhs : ''}`}>
       <div className={s.stage} style={mode === 'detail' ? ({ ['--k' as any]: k, height: 250 - 140 * k } as any) : undefined} onPointerDown={down} onPointerMove={move} onPointerUp={e => up(e)} onPointerCancel={e => up(e)}
         onWheel={e => { const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY; setPos(p => clamp(p + d / (SP * 3), 0, max)); clearTimeout((g.current as any).w); (g.current as any).w = setTimeout(() => glide(pos, 0), 120); }}>
         {items.map((it, i) => {
           const d = i - pos;
-          let t = '', z = 0, op = 1, w = 0;
+          let t = '', z = 0, op = 1;
           if (mode === 'spines') {
             if (Math.abs(d) > (wide ? 40 : 24)) return null;
             const x = d * SPINE, a = x / R;
-            t = `translateX(${R * Math.sin(a)}px) translateZ(${R * Math.cos(a) - R}px) rotateY(${a * 57.3 + flip * 0.3}deg)`;
-            z = 100 - Math.abs(Math.round(d)); w = SPINE;
+            // box turned so its spine faces you; tilt lets you peek at the covers
+            t = `translateX(${R * Math.sin(a)}px) translateZ(${R * Math.cos(a) - R}px) rotateX(${lean}deg) rotateY(${90 + a * 57.3 + flip * 0.9}deg)`;
+            z = 100 - Math.abs(Math.round(d));
           } else {
             if (Math.abs(d) > (wide ? 12 : 9)) return null;
             const sign = Math.sign(d) || 0, ad = Math.abs(d);
             const near = Math.min(ad, 1);
-            const x = d * (wide ? 44 : 30) + sign * near * (wide ? 110 : 70);
-            const ry = (mode === 'detail' ? 0 : -sign * near * 62) + flip * (1 - near * 0.5);
+            const x = d * (wide ? 44 : vhs ? 34 : 30) + sign * near * (wide ? 110 : vhs ? 60 : 70);
+            const ry = (mode === 'detail' ? flip * 0.35 : -sign * near * 62 + flip * (1 - near * 0.4));
             const tz = mode === 'detail' ? 0 : (1 - near) * 70 - ad * 8;
-            t = `translateX(${x}px) translateZ(${tz}px) rotateY(${ry}deg)`;
-            z = 100 - Math.round(ad * 2); w = COVER;
+            t = `translateX(${x}px) translateZ(${tz}px) rotateX(${mode === 'detail' ? lean * 0.4 : lean}deg) rotateY(${ry}deg)`;
+            z = 100 - Math.round(ad * 2);
             if (mode === 'detail' && Math.round(d) !== 0) op = 0;
           }
           const isCur = Math.round(d) === 0;
           return (
             <div key={it.id} className={`${s.sleeve} ${isCur ? s.cur : ''}`}
               onPointerUp={e => up(e, i)}
-              style={{ transform: t, zIndex: z, opacity: op, width: w, marginLeft: -w / 2, transition: dragging ? 'none' : undefined, ['--art' as any]: `url("${it.art}")` }}>
-              <span className={s.spine}><b>{it.title}</b><i>{it.sub.split(' · ')[0]}</i></span>
-              <span className={s.cover} />
+              style={{ transform: t, zIndex: z, opacity: op, width: COVER, height: HGT, marginLeft: -COVER / 2, transition: dragging ? 'none' : undefined, ['--art' as any]: `url("${it.art}")`, ['--d' as any]: `${DEPTH}px`, ['--w' as any]: `${COVER}px` }}>
+              <span className={s.cover}>{vhs && <em className={s.vhsBand}>VHS</em>}</span>
+              <span className={s.back}><b>{it.title}</b><i>{it.notes.slice(1, 6).map(n => n.replace(/^\d+\.\s*/, '').split('   ')[0]).join(' · ')}</i></span>
+              <span className={`${s.spine} ${s.spineL}`}><b>{it.title}</b><i>{it.sub.split(' · ')[0]}</i></span>
+              <span className={`${s.spine} ${s.spineR}`}><b>{it.title}</b></span>
+              <span className={s.lid} />
             </div>
           );
         })}

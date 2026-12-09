@@ -2,7 +2,7 @@
 // Deck — the playable object behind an opened sleeve.
 // Music: a turntable. Drag the tonearm onto the record to drop the needle (plays); lift it off to pause.
 //        Swipe the record back into its sleeve to pause; tap the sleeve edge to slide it out again.
-// Movies: a 35mm reel. Spin it with your finger to scrub; tap it to roll / stop. A projector beam lights the poster while rolling.
+// Movies: a VHS cassette. Turn it with your finger to rewind / fast-forward (the spools spin); tap to play / stop.
 import { useEffect, useRef, useState } from 'react';
 import s from './deck.module.css';
 
@@ -104,11 +104,7 @@ function Reel({ art, box, playing, onToggle, onSeek }: { art: string; box: (z: n
   return (
     <>
       <div className={s.box} style={box(60)}>
-        {playing && <span className={s.beam} />}
-        <span className={s.strip} style={{ backgroundPositionX: `${-rot * 0.35}px` }}>
-          {[0, 1, 2].map(i => <i key={i} style={{ backgroundImage: `url("${art}")` }} />)}
-        </span>
-        <span ref={el} className={s.reel} style={{ transform: `rotate(${rot}deg)` }}
+        <span ref={el} className={`${s.cassette} ${playing ? s.cassetteIn : ''}`}
           onPointerDown={e => {
             e.stopPropagation(); (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
             const r = el.current!.getBoundingClientRect();
@@ -126,13 +122,20 @@ function Reel({ art, box, playing, onToggle, onSeek }: { art: string; box: (z: n
             e.stopPropagation(); const c = g.current; g.current = null;
             if (c && c.moved < 6) { buzz(playing ? 10 : [6, 30, 6]); onToggle(!playing); }
           }}>
-          {[0, 1, 2, 3, 4, 5].map(i => <i key={i} className={s.hole} style={{ transform: `rotate(${i * 60}deg) translateY(-54px)` }} />)}
-          <b className={s.hub} />
+          <span className={s.label} style={{ backgroundImage: `url("${art}")` }} />
+          <span className={s.window}>
+            {[0, 1].map(j => (
+              <span key={j} className={s.spool} style={{ transform: `rotate(${rot}deg)`, ['--wound' as any]: j === 0 ? 0.9 : 0.55 }}>
+                {[0, 1, 2, 3, 4, 5].map(i => <i key={i} style={{ transform: `rotate(${i * 60}deg)` }} />)}
+              </span>
+            ))}
+            <span className={s.tape} />
+          </span>
         </span>
       </div>
       <div className={s.box} style={box(90)}>
         {playing && <span className={s.flicker} />}
-        <span className={s.hint}>{playing ? 'Rolling · spin the reel to scrub · tap to stop' : 'Tap the reel to roll · spin it to scrub'}</span>
+        <span className={s.hint}>{playing ? 'Playing · turn the tape to rewind / ffwd · tap to stop' : 'Tap the tape to play · turn it to scrub'}</span>
       </div>
     </>
   );

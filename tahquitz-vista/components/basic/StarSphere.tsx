@@ -5,8 +5,11 @@
 // Gestures: drag to turn (springs back to the plane), touch pushes stars aside like liquid,
 // pinch / double-tap to dive in, hold a gold moment to peek. Tilt gently turns the sphere.
 import { useEffect, useRef } from 'react';
-import { geoInterpolate, geoContains } from 'd3-geo';
 import { feature } from 'topojson-client';
+import { geoInterpolate, geoContains, geoOrthographic, geoPath, geoGraticule10 } from 'd3-geo';
+import land50 from 'world-atlas/land-50m.json';
+const LAND50 = feature(land50 as any, (land50 as any).objects.land) as any;
+const GRAT = geoGraticule10();
 import land110 from 'world-atlas/land-110m.json';
 const LAND = feature(land110 as any, (land110 as any).objects.land) as any;
 
@@ -51,6 +54,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
     s.t0 = performance.now();
     const c = cv.current!; const ctx = c.getContext('2d')!;
     let raf = 0;
+    const proj = geoOrthographic().clipAngle(90).precision(0.4); const path = geoPath(proj, ctx);
     const draw = (now: number) => {
       const { progress: p, tilt: t, moments: ms } = props.current;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -80,6 +84,33 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
       if (s.wasIn && s.zoomT <= 1.05 && s.zoom < 1.15) { s.wasIn = false; s.spiralUntil = time + 1.6; try { navigator.vibrate?.([4, 30, 4]); } catch {} }
       s.settle += ((time < s.spiralUntil ? 0 : 1) - s.settle) * (time < s.spiralUntil ? 0.14 : 0.03);
       const settle = s.settle;
+      // zoomed in → a satellite view fades up under the stars; zooming out returns to the stars
+      const sat = Math.min(1, Math.max(0, (s.zoom - 1.35) / 0.7));
+      if (sat > 0.01) {
+        proj.scale(R).translate([cx, cy]).rotate([s.yaw / D, -s.pitch / D, 0]);
+        ctx.globalAlpha = sat;
+        const oc = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.35, R * 0.1, cx, cy, R);
+        oc.addColorStop(0, '#1f5fa8'); oc.addColorStop(0.65, '#0b2f6b'); oc.addColorStop(1, '#04163d');
+        ctx.beginPath(); path({ type: 'Sphere' } as any); ctx.fillStyle = oc; ctx.fill();
+        ctx.beginPath(); path(LAND50);
+        const lg = ctx.createLinearGradient(0, cy - R, 0, cy + R);
+        lg.addColorStop(0, '#e9eef2'); lg.addColorStop(0.18, '#7f9468'); lg.addColorStop(0.5, '#5d7a45'); lg.addColorStop(0.75, '#a58a5c'); lg.addColorStop(1, '#6d8150');
+        ctx.fillStyle = lg; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 0.5; ctx.stroke();
+        ctx.beginPath(); path(GRAT); ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.stroke();
+        // soft drifting clouds
+        ctx.save(); ctx.beginPath(); path({ type: 'Sphere' } as any); ctx.clip();
+        for (let k = 0; k < 9; k++) {
+          const ax = cx + Math.sin(k * 2.3 + time * 0.03) * R * 0.7, ay = cy + Math.cos(k * 1.7) * R * 0.6, rr = R * (0.12 + (k % 3) * 0.05);
+          const cg = ctx.createRadialGradient(ax, ay, 0, ax, ay, rr); cg.addColorStop(0, 'rgba(255,255,255,.35)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = cg; ctx.fillRect(ax - rr, ay - rr, rr * 2, rr * 2);
+        }
+        // atmosphere rim
+        const rim = ctx.createRadialGradient(cx, cy, R * 0.85, cx, cy, R);
+        rim.addColorStop(0, 'rgba(140,190,255,0)'); rim.addColorStop(1, 'rgba(140,190,255,.45)');
+        ctx.fillStyle = rim; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+        ctx.restore(); ctx.globalAlpha = 1;
+      }
+      const starA = 1 - sat * 0.88;
       // stars
       ctx.globalCompositeOperation = 'lighter';
       const f = s.finger; const unit = R / 200;
@@ -102,7 +133,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
         const L = s.land[i] ? 1 + settle * 0.55 : 1 - settle * 0.45;
         const twinkle = s.land[i] ? 1 : 0.7 + 0.3 * Math.sin(time * 2 + s.tw[i]);
         const r = (0.5 + depth * 1.3) * (1 + wave * 0.32) * L * unit;
-        ctx.globalAlpha = Math.min(1, (0.18 + depth * 0.75) * (0.75 + wave * 0.25) * L * twinkle) * k;
+        ctx.globalAlpha = Math.min(1, (0.18 + depth * 0.75) * (0.75 + wave * 0.25) * L * twinkle) * k * starA;
         ctx.fillStyle = '#eaf0ff';
         ctx.beginPath(); ctx.arc(px + s.ox[i], py + s.oy[i], Math.max(0.35, r), 0, 7); ctx.fill();
       }
