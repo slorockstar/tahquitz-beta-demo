@@ -409,3 +409,29 @@ button.tile:active { transform: rotate(var(--rot)) translate(3px, 4px); box-shad
 .plain .poseOn, .plain .paperOn { background: var(--ink); color: #fff; }
 .plain .poseOn path { stroke: #fff; }
 .plain .info { font: 600 12px 'Helvetica Neue', sans-serif; border-width: 1.5px; }
+
+/* ===== drag-to-build ===== */
+.legoFoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.builder { position: absolute; inset: 0; z-index: 42; overflow: hidden; padding: 60px 16px 20px; display: flex; flex-direction: column; gap: 12px; touch-action: none;
+  background: #f3ead2 radial-gradient(rgba(10,31,92,.08) 1px, transparent 1.2px) 0 0 / 14px 14px; animation: settle .5s cubic-bezier(.3,1.5,.5,1) both; }
+.builderHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.builderHead h3 { font-size: 26px; margin: 4px 0 0; line-height: 1.05; }
+.boardTile { background: #fff3c9; padding: 18px 10px 12px; flex-shrink: 0; overflow: visible; }
+.board { width: 100%; display: block; overflow: visible; }
+.ghost { fill: rgba(10,31,92,.04); stroke: rgba(10,31,92,.28); stroke-width: .6; stroke-dasharray: 1.6 1.4; }
+.target { fill: rgba(255,173,0,.25); stroke: #ffad00; stroke-width: 1.4; animation: pulseT .9s ease-in-out infinite alternate; }
+@keyframes pulseT { to { fill: rgba(255,173,0,.45); } }
+.snapped { animation: snapIn .45s cubic-bezier(.3,2,.5,1) both; transform-box: fill-box; transform-origin: center; }
+@keyframes snapIn { 0% { transform: translateY(-8px) scale(1.06); } 60% { transform: translateY(1px) scale(.98); } }
+.boardDone { animation: proud 1.2s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes proud { 30% { transform: translateY(-10px) rotate(-1.5deg) scale(1.03); } }
+.builtStamp { position: absolute; right: 12px; top: -12px; font: 700 13px 'Helvetica Neue', sans-serif; color: #b3261e; border: 2.5px solid #b3261e; border-radius: 6px; padding: 2px 8px; rotate: -10deg; background: rgba(255,255,255,.6); animation: stick .5s .4s cubic-bezier(.3,1.8,.5,1) both; }
+.tray { flex: 1; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; justify-content: center; padding: 10px; border: 2.5px dashed var(--ink); border-radius: 14px; background: rgba(255,250,240,.6); }
+.trayPiece { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; cursor: grab; touch-action: none; color: var(--ink); font-family: var(--hf); font-size: 13px; padding: 4px; border-radius: 8px; transition: transform .35s cubic-bezier(.3,1.8,.5,1), opacity .2s; }
+.trayPiece:hover { transform: translateY(-3px) rotate(-2deg); }
+.trayPiece svg { overflow: visible; filter: drop-shadow(2px 3px 0 rgba(10,31,92,.2)); }
+.lifted { opacity: .25; }
+.miss { animation: wob .12s steps(2) 4; }
+.floating { position: absolute; z-index: 5; pointer-events: none; overflow: visible; filter: drop-shadow(5px 8px 0 rgba(10,31,92,.25)); transform: rotate(-3deg) scale(1.04); }
+.plain .builder { background: #f7f5ef; }
+.plain .boardTile { background: #fff; }

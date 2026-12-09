@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import s from './nostalgia.module.css';
 import LegoPlane from './LegoPlane';
+import Builder from './Builder';
 import { Doodle, IMG, PINS } from './Extras';
 
 type Props = {
@@ -20,6 +21,7 @@ export default function FlightBento(p: Props) {
   const [build, setBuild] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [building, setBuilding] = useState(false);
   // brick progress follows how far you've scrolled the page (a few bricks are already laid out to invite you)
   useEffect(() => {
     const el = legoRef.current; if (!el) return;
@@ -64,7 +66,10 @@ export default function FlightBento(p: Props) {
       <section ref={legoRef} className={`${s.tile} ${s.legoTile}`} style={{ ['--rot' as any]: '-1.4deg' }}>
         <span className={s.label}>kit 1560 · scroll to assemble</span>
         <LegoPlane progress={build} />
-        <div className={s.legoFoot}>{build >= 0.999 ? <b className={s.hand}>Built. Exactly as you remember it.</b> : <span>{Math.round(build * 100)}% assembled · keep going</span>}</div>
+        <div className={s.legoFoot}>{build >= 0.999 ? <b className={s.hand}>Built. Exactly as you remember it.</b> : <span>{Math.round(build * 100)}% assembled</span>}
+          <button className={s.ink} onPointerDown={e => e.stopPropagation()} onClick={() => setBuilding(true)}>{build >= 0.999 ? 'Build it again' : 'Build it yourself'}</button>
+        </div>
+        {building && <Builder onClose={() => setBuilding(false)} onDone={() => { setBuild(1); p.onBuilt(); }} />}
       </section>
 
       <button className={`${s.tile} ${s.crewTile}`} style={{ ['--rot' as any]: '2deg' }} onPointerDown={e => e.stopPropagation()} onClick={p.onCrew}>
