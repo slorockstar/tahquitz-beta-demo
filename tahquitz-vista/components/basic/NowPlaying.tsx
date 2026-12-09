@@ -82,16 +82,24 @@ export default function NowPlaying({ np, setNp, vol, setVol, onMap }: {
           onPointerDown={e => { e.stopPropagation(); drag.current = { y: e.clientY }; }}
           onPointerMove={e => { if (drag.current && drag.current.v == null) { const d = e.clientY - drag.current.y; setDy(d > 0 ? d : d / 6); } }}
           onPointerUp={() => { drag.current = null; if (dy > 120) close(onMap); else setDy(0); }}>
+          <span className={`${s.ambientArt} ${np.playing ? '' : s.ambientPaused}`} style={{ backgroundImage: `url("${cur.art}")` }} />
           <span className={s.orbs}>{[0, 1, 2, 3, 4].map(i => <i key={i} style={{ backgroundImage: `url("${cur.art}")`, ['--i' as any]: i }} />)}</span>
           <span className={s.grab} />
           <div className={s.label}>{np.kind === 'Music' ? 'Now playing' : 'Now showing'} · turn to scrub · swipe down for the map</div>
           <Platter key={cur.id} art={cur.art} kind={np.kind} playing={np.playing} onSeek={seek} />
+          {(() => { const secs = np.kind === 'Music' ? ['Intro', 'Verse', 'Chorus', 'Verse', 'Chorus', 'Bridge', 'Outro'] : ['Opening', 'Act I', 'Act II', 'Act III', 'Finale']; const sec = secs[Math.min(secs.length - 1, Math.floor(pct * secs.length))];
+            return <div className={s.section} key={sec + Math.floor(pct * secs.length)}>{sec}</div>; })()}
           <div className={s.title}>{cur.title}</div>
           <div className={s.sub}>{cur.sub}</div>
           <div className={s.scrub} onPointerDown={e => { e.stopPropagation(); const r = (e.currentTarget as Element).getBoundingClientRect(); const v = (e.clientX - r.left) / r.width; setNp(n => n && { ...n, t: Math.round(v * dur) }); buzz(); }}>
             <span style={{ width: `${pct * 100}%` }} /><i style={{ left: `${pct * 100}%` }} />
+            {(np.kind === 'Music' ? [1, 2, 3, 4, 5, 6].map(k => k / 7) : [0.2, 0.4, 0.6, 0.8]).map(m => <b key={m} className={s.mark} style={{ left: `${m * 100}%` }} />)}
           </div>
           <div className={s.times}><span>{fmt(np.t)}</span><span>-{fmt(dur - np.t)}</span></div>
+          <div className={`${s.wave} ${np.playing ? s.waveOn : ''}`}>
+            {Array.from({ length: 34 }, (_, i) => { const h = 0.35 + 0.65 * Math.abs(Math.sin(i * 1.7 + cur.title.length) * Math.cos(i * 0.45)); const played = i / 34 < pct;
+              return <i key={i} className={played ? s.wPlayed : ''} style={{ ['--h' as any]: h, animationDelay: `${(i * 97) % 700}ms`, animationDuration: `${600 + ((i * 131) % 500)}ms` }} />; })}
+          </div>
           <div className={s.ctrls}>
             <button onClick={() => (np.kind === 'Music' ? skip(-1) : setNp(n => n && { ...n, t: Math.max(0, n.t - 15) }))}>{np.kind === 'Music' ? '⏮' : '↺15'}</button>
             <button className={s.play} onClick={toggle}>{np.playing ? '❚❚' : '▶'}</button>
