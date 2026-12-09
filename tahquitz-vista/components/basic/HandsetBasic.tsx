@@ -77,6 +77,8 @@ export default function HandsetBasic() {
   const [demo, setDemo] = useState(false);
   const [np, setNp] = useState<NP | null>(null);
   const [vol, setVol] = useState(0.6);
+  const [hint, setHint] = useState<{ k: number; m: string } | null>(null);
+  const say = (m: string) => { setHint({ k: Date.now(), m }); setTimeout(() => setHint(h => (h && Date.now() - h.k > 1700 ? null : h)), 1800); };
   const [vibe, setVibe] = useState<[string, string] | null>(null);
   const [ambient, setAmbient] = useState('Now playing');
   const [compact, setCompact] = useState(false);
@@ -322,7 +324,31 @@ export default function HandsetBasic() {
             {screen === 'Seat' && <Seat tilt={tilt} preset={seatPreset} />}
           </div>
 
-          {!(land && (screen === 'Music' || screen === 'Movies')) && <Orbit items={SCREENS} current={screen} onGo={go} tilt={tilt} />}
+          {!(land && (screen === 'Music' || screen === 'Movies')) && <Orbit items={SCREENS} current={screen} onGo={go} tilt={tilt} onShortcut={id => {
+            const vMute = () => { setVol(v => (v > 0 ? 0 : 0.6)); say(vol > 0 ? 'Muted' : 'Sound on'); };
+            switch (id) {
+              case 'crew': document.getElementById('crew-call')?.click(); break;
+              case 'calm': setCalm(true); setLightLvl(0); setSeatPreset('Bed'); break;
+              case 'dnd': say('Do not disturb · crew will let you rest'); break;
+              case 'arrival': setArrived(true); break;
+              case 'mute': vMute(); break;
+              case 'vol+': setVol(v => Math.min(1, v + 0.15)); say('Louder'); break;
+              case 'pause': setNp(n => n && { ...n, playing: !n.playing }); say(np ? (np.playing ? 'Paused' : 'Playing') : 'Nothing playing yet'); break;
+              case 'skip': setNp(n => n && { ...n, i: (n.i + 1) % n.list.length, t: 0, playing: true }); say(np ? 'Skipped' : 'Nothing playing yet'); break;
+              case 'skip15': setNp(n => n && { ...n, t: n.t + 15 }); say('+15 seconds'); break;
+              case 'player': setNp(n => n && { ...n, open: true }); if (!np) say('Nothing playing yet'); break;
+              case 'subs': say('Subtitles · English'); break;
+              case 'tv': say('Live TV · coming up'); break;
+              case 'games': say('Games · coming up'); break;
+              case 'read': setLightLvl(0.85); say('Reading light on'); break;
+              case 'dim': setLightLvl(0.2); say('Dimmed'); break;
+              case 'lightoff': setLightLvl(0); say('Lights off'); break;
+              case 'ambient': go('Light'); break;
+              case 'massage': say('Massage · gentle wave'); break;
+              default: setSeatPreset(id); say(`Seat · ${id}`);
+            }
+          }} />}
+          {hint && <div key={hint.k} className={s.shortcutHint}>{hint.m}</div>}
 
           {wave && (
             <div className={s.wave} key={wave.key} style={{ ['--wc' as any]: wave.color }}>

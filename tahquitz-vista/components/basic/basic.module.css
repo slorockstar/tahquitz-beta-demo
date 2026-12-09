@@ -330,3 +330,7 @@
 .contentFixed { overflow: hidden; padding-bottom: 0; }
 .contentFixed > * { flex-shrink: 1; }
 .contentFixed > header { flex-shrink: 0; }
+.shortcutHint { position: absolute; z-index: 31; left: 50%; top: 96px; translate: -50% 0; padding: 10px 18px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--fg);
+  background: color-mix(in srgb, var(--bg1) 80%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 16px 40px -14px rgba(0,0,0,.5);
+  animation: hintIn 1.8s cubic-bezier(.3,1.6,.5,1) both; pointer-events: none; }
+@keyframes hintIn { 0% { opacity: 0; scale: .6; } 15% { opacity: 1; scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; translate: -50% -10px; } }
