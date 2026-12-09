@@ -96,10 +96,12 @@ export default function NowPlaying({ np, setNp, vol, setVol, onMap }: {
             {(np.kind === 'Music' ? [1, 2, 3, 4, 5, 6].map(k => k / 7) : [0.2, 0.4, 0.6, 0.8]).map(m => <b key={m} className={s.mark} style={{ left: `${m * 100}%` }} />)}
           </div>
           <div className={s.times}><span>{fmt(np.t)}</span><span>-{fmt(dur - np.t)}</span></div>
-          <div className={`${s.wave} ${np.playing ? s.waveOn : ''}`}>
+          {np.kind === 'Music' ? (
+            <div className={`${s.wave} ${np.playing ? s.waveOn : ''}`}>
             {Array.from({ length: 34 }, (_, i) => { const h = 0.35 + 0.65 * Math.abs(Math.sin(i * 1.7 + cur.title.length) * Math.cos(i * 0.45)); const played = i / 34 < pct;
               return <i key={i} className={played ? s.wPlayed : ''} style={{ ['--h' as any]: h, animationDelay: `${(i * 97) % 700}ms`, animationDuration: `${600 + ((i * 131) % 500)}ms` }} />; })}
           </div>
+          ) : <StoryArc title={cur.title} pct={pct} dur={dur} playing={np.playing} onSeek={v => setNp(n => n && { ...n, t: Math.round(v * dur) })} />}
           <div className={s.ctrls}>
             <button onClick={() => (np.kind === 'Music' ? skip(-1) : setNp(n => n && { ...n, t: Math.max(0, n.t - 15) }))}>{np.kind === 'Music' ? '⏮' : '↺15'}</button>
             <button className={s.play} onClick={toggle}>{np.playing ? '❚❚' : '▶'}</button>
@@ -164,6 +166,52 @@ function Platter({ art, kind, playing, onSeek }: { art: string; kind: 'Music' | 
       {kind === 'Movies' && <span className={`${s.poster} ${playing ? s.posterLit : ''}`} style={{ backgroundImage: `url("${art}")` }} />}
       {kind === 'Music' && <span className={s.toneArm} style={{ transform: `rotate(${playing ? 24 : 4}deg)` }} />}
       {shift !== 0 && <span className={s.shift}>{shift > 0 ? '⏩' : '⏪'} {fmtS(shift)}</span>}
+    </div>
+  );
+}
+
+/** Films: the story's emotional arc instead of a music waveform. Tension rises to the climax; drag along it to scrub. */
+function StoryArc({ title, pct, dur, playing, onSeek }: { title: string; pct: number; dur: number; playing: boolean; onSeek: (v: number) => void }) {
+  const W = 300, H = 74, n = 60;
+  const seed = title.length;
+  const climax = 0.74 + (seed % 7) * 0.02;
+  const beats: [number, string][] = [[0.1, 'Setup'], [0.28, 'Turn'], [0.5, 'Midpoint'], [climax, 'Climax'], [0.95, 'End']];
+  const y = (u: number) => {
+    const rise = Math.pow(Math.min(u / climax, 1), 1.6) * (u <= climax ? 1 : Math.max(0, 1 - (u - climax) / (1 - climax) * 0.85));
+    const bumps = 0.08 * Math.sin(u * 18 + seed) + 0.05 * Math.sin(u * 41 + seed * 2);
+    return H - 8 - Math.max(0.05, Math.min(1, 0.12 + rise * 0.8 + bumps * (0.4 + u))) * (H - 16);
+  };
+  const pts = Array.from({ length: n + 1 }, (_, i) => [(i / n) * W, y(i / n)] as const);
+  const line = pts.map(([x, yy], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${yy.toFixed(1)}`).join(' ');
+  const area = `${line} L${W},${H} L0,${H} Z`;
+  const px = pct * W, py = y(pct);
+  const toClimax = Math.max(0, (climax - pct) * dur);
+  const next = beats.find(b => b[0] > pct);
+  const drag = useRef(false);
+  const seek = (e: React.PointerEvent) => { const r = (e.currentTarget as Element).getBoundingClientRect(); onSeek(Math.max(0, Math.min(0.999, (e.clientX - r.left) / r.width))); };
+  return (
+    <div className={s.arc}>
+      <div className={s.arcHead}>
+        <span>{pct < climax ? `Climax in ${Math.round(toClimax / 60)} min` : pct < 0.95 ? 'After the climax' : 'Final scenes'}</span>
+        {next && <em key={next[1]}>Next · {next[1]}</em>}
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={s.arcSvg}
+        onPointerDown={e => { e.stopPropagation(); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); drag.current = true; seek(e); buzz(6); }}
+        onPointerMove={e => { if (drag.current) { e.stopPropagation(); seek(e); } }}
+        onPointerUp={e => { e.stopPropagation(); drag.current = false; }}>
+        <defs>
+          <linearGradient id="arcFill" x1="0" x2="1"><stop offset="0" stopColor="#6fb6ff" stopOpacity=".35" /><stop offset={climax} stopColor="#ff7a5c" stopOpacity=".55" /><stop offset="1" stopColor="#8ff0c2" stopOpacity=".3" /></linearGradient>
+          <clipPath id="arcPlayed"><rect x="0" y="0" width={px} height={H} /></clipPath>
+        </defs>
+        <path d={area} fill="rgba(255,255,255,.06)" />
+        <path d={area} fill="url(#arcFill)" clipPath="url(#arcPlayed)" />
+        <path d={line} fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="1.5" />
+        <path d={line} fill="none" stroke="#ffcf6b" strokeWidth="2.2" clipPath="url(#arcPlayed)" />
+        {beats.map(([u, name]) => <g key={name}><line x1={u * W} x2={u * W} y1={y(u)} y2={H} stroke="rgba(255,255,255,.18)" strokeDasharray="2 3" /><circle cx={u * W} cy={y(u)} r={name === 'Climax' ? 4 : 2.5} fill={u < pct ? '#ffcf6b' : 'rgba(255,255,255,.5)'} /></g>)}
+        <circle cx={px} cy={py} r="9" fill="rgba(255,207,107,.25)" className={playing ? s.arcPulse : ''} />
+        <circle cx={px} cy={py} r="5" fill="#fff" />
+      </svg>
+      <div className={s.arcBeats}>{beats.map(([u, name]) => <span key={name} style={{ left: `${u * 100}%` }} className={u <= pct ? s.beatDone : ''}>{name}</span>)}</div>
     </div>
   );
 }

@@ -110,11 +110,11 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
         ctx.fillStyle = rim; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
         ctx.restore(); ctx.globalAlpha = 1;
       }
-      const starA = 1 - sat * 0.88;
+      const starA = Math.pow(1 - sat, 2.5);
       // stars
       ctx.globalCompositeOperation = 'lighter';
       const f = s.finger; const unit = R / 200;
-      for (let i = 0; i < N; i++) {
+      for (let i = 0; i < N && starA > 0.01; i++) {
         const [x, y, z] = rot(s.P[i * 3], s.P[i * 3 + 1], s.P[i * 3 + 2]);
         if (z < -0.15) continue;
         let px = cx + x * R, py = cy - y * R;
@@ -210,7 +210,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
     <canvas ref={cv} style={{ width: '100%', height: '100%', touchAction: 'none', display: 'block' }}
       onPointerDown={e => {
         e.stopPropagation(); (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-        const s = st.current; s.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); s.idle = performance.now();
+        const s = st.current; if (e.isPrimary) s.pts.clear(); s.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); s.idle = performance.now();
         if (s.pts.size === 1) {
           s.last = { x: e.clientX, y: e.clientY }; s.moved = 0; s.finger = local(e);
           const l = local(e); const i = hit(l.x, l.y); clearTimeout(s.press);
@@ -230,7 +230,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
       onPointerUp={e => { e.stopPropagation(); const s = st.current; { const l = local(e); const vx = (e.clientX - s.last.x), vy = (e.clientY - s.last.y); if (s.moved > 2) s.meteors.push({ x: l.x, y: l.y, vx: vx * 40 || 200, vy: vy * 40, life: 1 }); } s.pts.delete(e.pointerId); clearTimeout(s.press); s.finger = null; if (s.peeking) { s.peeking = false; onPeek(null); } }}
       onPointerCancel={e => { const s = st.current; s.pts.delete(e.pointerId); clearTimeout(s.press); s.finger = null; if (s.peeking) { s.peeking = false; onPeek(null); } }}
       onDoubleClick={() => { const s = st.current; s.zoomT = s.zoomT > 1.5 ? 1 : 2.6; props.current.onZoom?.(s.zoomT); }}
-      onWheel={e => { const s = st.current; s.zoomT = Math.max(1, Math.min(3.5, s.zoomT * (e.deltaY > 0 ? 0.9 : 1.1))); props.current.onZoom?.(s.zoomT); }}
+      onWheel={e => { const s = st.current; if (!e.ctrlKey) { const l = local(e); if (Math.abs(e.deltaX) + Math.abs(e.deltaY) > 12 && s.meteors.length < 4) s.meteors.push({ x: l.x, y: l.y, vx: -e.deltaX * 8 || 1, vy: -e.deltaY * 8, life: 1 }); return; } s.zoomT = Math.max(1, Math.min(3.5, s.zoomT * (e.deltaY > 0 ? 0.9 : 1.1))); props.current.onZoom?.(s.zoomT); }}
     />
   );
 }

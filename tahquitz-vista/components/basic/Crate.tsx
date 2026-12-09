@@ -20,6 +20,7 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
   const [tab, setTab] = useState(0);
   const [peek, setPeek] = useState(false);
   const [infoY, setInfoY] = useState(0);
+  const [spread, setSpread] = useState(1); // pinch widens the bin
   const k = mode === 'detail' ? clamp(infoY / 160, 0, 1) : 0;
   const press = useRef<any>(0);
   const g = useRef({ pts: new Map<number, { x: number; y: number }>(), d0: 0, x: 0, p0: 0, moved: 0, v: 0, t: 0 });
@@ -29,8 +30,8 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
   const vhs = kind === 'Movies';
   const COVER = vhs ? (wide ? 104 : 116) : (wide ? 170 : 190), HGT = vhs ? (wide ? 180 : 200) : COVER;
   const DEPTH = vhs ? 26 : 9;                         // box thickness → what you see as the spine
-  const SPINE = DEPTH + (vhs ? 3 : 4), R = wide ? 520 : 260;
-  const SP = mode === 'spines' ? SPINE : 46; // px per item while dragging
+  const SPINE = DEPTH + (vhs ? 10 : 4), R = wide ? 520 : 260;
+  const SP = mode === 'spines' ? SPINE : (vhs ? 60 : 46) * spread; // px per item while dragging
   const idx = clamp(Math.round(pos), 0, max);
   const cur = items[idx];
 
@@ -71,8 +72,16 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
     c.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (c.pts.size === 2) {
       const d = dist();
-      if (d - c.d0 > 40) { if (mode === 'spines') { setMode('fan'); buzz(20); } c.d0 = d; c.moved = 99; }
-      else if (c.d0 - d > 40) { if (mode === 'detail') setMode('fan'); else if (mode === 'fan') setMode('spines'); buzz(14); c.d0 = d; c.moved = 99; }
+      c.moved = 99;
+      if (mode === 'fan') {
+        // pinching in the fan widens / tightens the gaps live; pinch fully closed returns to the spine wall
+        const ns = clamp(spread * (d / c.d0), 0.7, 2.4); c.d0 = d;
+        if (ns <= 0.72 && d < 80) { setMode('spines'); setSpread(1); buzz(14); return; }
+        if (Math.floor(ns * 5) !== Math.floor(spread * 5)) buzz(3);
+        setSpread(ns); return;
+      }
+      if (d - c.d0 > 40) { if (mode === 'spines') { setMode('fan'); setSpread(1.2); buzz(20); } c.d0 = d; }
+      else if (c.d0 - d > 40) { if (mode === 'detail') setMode('fan'); buzz(14); c.d0 = d; }
       return;
     }
     if (mode === 'detail' || peek) return;
@@ -121,7 +130,7 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
             if (Math.abs(d) > (wide ? 12 : 9)) return null;
             const sign = Math.sign(d) || 0, ad = Math.abs(d);
             const near = Math.min(ad, 1);
-            const x = d * (wide ? 44 : vhs ? 34 : 30) + sign * near * (wide ? 110 : vhs ? 60 : 70);
+            const x = (d * (wide ? 44 : vhs ? 46 : 30) + sign * near * (wide ? 110 : vhs ? 92 : 70)) * (mode === 'fan' ? spread : 1);
             const ry = (mode === 'detail' ? flip * 0.35 : -sign * near * 62 + flip * (1 - near * 0.4));
             const tz = mode === 'detail' ? 0 : (1 - near) * 70 - ad * 8;
             t = `translateX(${x}px) translateZ(${tz}px) rotateX(${mode === 'detail' ? lean * 0.4 : lean}deg) rotateY(${ry}deg)`;
@@ -133,7 +142,7 @@ export default function Crate({ items, tilt, kind, wide = false, onPlay, onCompa
             <div key={it.id} className={`${s.sleeve} ${isCur ? s.cur : ''}`}
               onPointerUp={e => up(e, i)}
               style={{ transform: t, zIndex: z, opacity: op, width: COVER, height: HGT, marginLeft: -COVER / 2, transition: dragging ? 'none' : undefined, ['--art' as any]: `url("${it.art}")`, ['--d' as any]: `${DEPTH}px`, ['--w' as any]: `${COVER}px` }}>
-              <span className={s.cover}>{vhs && <em className={s.vhsBand}>VHS</em>}</span>
+              <span className={s.cover} />
               <span className={s.back}><b>{it.title}</b><i>{it.notes.slice(1, 6).map(n => n.replace(/^\d+\.\s*/, '').split('   ')[0]).join(' · ')}</i></span>
               <span className={`${s.spine} ${s.spineL}`}><b>{it.title}</b><i>{it.sub.split(' · ')[0]}</i></span>
               <span className={`${s.spine} ${s.spineR}`}><b>{it.title}</b></span>
