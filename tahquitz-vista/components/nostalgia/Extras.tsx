@@ -32,10 +32,10 @@ export function Loader() {
     <div className={`${s.loader} ${phase === 'rip' ? s.rip : ''}`} onClick={() => { setPhase('done'); sessionStorage.setItem('nostLoaded', '1'); }}>
       <span className={s.bagL} /><span className={s.bagR} />
       <div className={s.loaderInner}>
-        <div className={s.kitTag}><b>Kranich Junior Kit</b><span>Ages 7–107 · First Class edition</span></div>
+        <div className={s.kitTag}><b>Kranich Collector’s Kit</b><span>No. 1560 · First Class · est. 1972</span></div>
         <LegoPlane progress={p} className={s.loaderPlane} />
         <div className={s.counter}><b>{String(Math.round(p * BRICK_COUNT)).padStart(3, '0')}</b><span>/ {BRICK_COUNT} pcs</span></div>
-        <div className={s.hand}>building your flight…</div>
+        <div className={s.hand}>laying out your flight, brick by brick…</div>
       </div>
     </div>
   );
@@ -66,8 +66,9 @@ export function ClaySaver({ after = 30000 }: { after?: number }) {
 /* ---------------- stickers & pins ---------------- */
 export const STICKERS = ['sticker_crane', 'sticker_cloud', 'sticker_nyc', 'sticker_suitcase', 'sticker_firstclass'];
 export const PINS: Record<string, { img: string; name: string; how: string }> = {
-  wings: { img: 'pin_wings', name: 'Junior wings', how: 'Built the 727' },
-  captain: { img: 'pin_captain', name: 'Captain’s cap', how: 'Pressed play up here' },
+  wings: { img: 'pin_wings', name: 'Wings, 1972 issue', how: 'Built the 727' },
+  captain: { img: 'pin_captain', name: 'Captain’s cap', how: 'First feature aboard' },
+  deutsch: { img: 'pin_deutsch', name: 'Sprachdiplom', how: 'Five right in Deutschstunde' },
 };
 type Placed = { id: number; n: string; x: number; y: number; r: number };
 
@@ -87,7 +88,7 @@ export function PinToast({ k }: { k: string | null }) {
   return (
     <div className={s.pinToast}>
       <img src={IMG(p.img + '.png')} alt="" />
-      <div><span className={s.hand}>you earned a pin!</span><b>{p.name}</b><i>{p.how}</i></div>
+      <div><span className={s.hand}>for your lapel</span><b>{p.name}</b><i>{p.how}</i></div>
     </div>
   );
 }

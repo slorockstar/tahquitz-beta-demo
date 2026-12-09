@@ -20,12 +20,12 @@ export default function FlightBento(p: Props) {
   const [build, setBuild] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  // brick progress follows how far the LEGO tile has travelled up the screen
+  // brick progress follows how far you've scrolled the page (a few bricks are already laid out to invite you)
   useEffect(() => {
     const el = legoRef.current; if (!el) return;
-    const r = el.getBoundingClientRect(); const sc = el.closest('[data-scroll]')?.getBoundingClientRect();
-    if (!sc) return;
-    const v = Math.max(0, Math.min(1, (sc.bottom - r.top) / (sc.height * 0.85)));
+    const sc = el.closest('[data-scroll]') as HTMLElement | null; if (!sc) return;
+    const max = Math.max(1, sc.scrollHeight - sc.clientHeight);
+    const v = Math.max(0, Math.min(1, 0.12 + (sc.scrollTop / max) * 1.15));
     setBuild(b => Math.max(b, v));
   }, [p.scrollY]);
   useEffect(() => { if (build >= 0.999) p.onBuilt(); }, [build]); // eslint-disable-line
@@ -38,6 +38,7 @@ export default function FlightBento(p: Props) {
       <header className={`${s.tile} ${s.hello}`} style={{ ['--rot' as any]: '-1deg' }}>
         <span className={s.hand}>Guten Abend, Herr Kovach · seat 1A</span>
         <h2><Flip text={p.left} /><br />to New York</h2>
+        <span className={s.kicker}>LH 400 · Frankfurt – New York · the way it used to be</span>
         <Doodle kind="underline" className={s.helloLine} />
       </header>
 
@@ -50,8 +51,8 @@ export default function FlightBento(p: Props) {
           <path className={s.route} d="M270 70 Q 150 -20 30 70" />
           <path className={s.routeDone} d="M270 70 Q 150 -20 30 70" pathLength={1} style={{ strokeDasharray: `${p.progress} 1` }} />
           <text x="276" y="88" className={s.mapTxt}>FRA</text><text x="16" y="88" className={s.mapTxt}>JFK</text>
-          <text x="128" y="16" className={s.mapTxtSm}>Greenland (waves)</text>
-          <text x="118" y="104" className={s.mapTxtSm}>~ the Atlantic, very wet ~</text>
+          <text x="128" y="16" className={s.mapTxtSm}>Greenland</text>
+          <text x="124" y="104" className={s.mapTxtSm}>North Atlantic</text>
           <g transform={`translate(${300 - px} ${py}) rotate(${-10 + p.progress * 20})`} className={s.paperPlane}>
             <path d="M-12 0 L12 -6 L4 0 L12 6 Z" />
           </g>
@@ -61,9 +62,9 @@ export default function FlightBento(p: Props) {
       </section>
 
       <section ref={legoRef} className={`${s.tile} ${s.legoTile}`} style={{ ['--rot' as any]: '-1.4deg' }}>
-        <span className={s.label}>kit 1560 · keep scrolling to build</span>
+        <span className={s.label}>kit 1560 · scroll to assemble</span>
         <LegoPlane progress={build} />
-        <div className={s.legoFoot}>{build >= 0.999 ? <b className={s.hand}>Built! Just like 1972.</b> : <span>{Math.round(build * 100)}% assembled</span>}</div>
+        <div className={s.legoFoot}>{build >= 0.999 ? <b className={s.hand}>Built. Exactly as you remember it.</b> : <span>{Math.round(build * 100)}% assembled · keep going</span>}</div>
       </section>
 
       <button className={`${s.tile} ${s.crewTile}`} style={{ ['--rot' as any]: '2deg' }} onPointerDown={e => e.stopPropagation()} onClick={p.onCrew}>
@@ -81,9 +82,14 @@ export default function FlightBento(p: Props) {
       </button>
 
       <section className={`${s.tile} ${s.cork}`} style={{ ['--rot' as any]: '.8deg' }}>
-        <span className={s.label}>your pins</span>
+        <span className={s.label}>lapel pins</span>
         <div className={s.pins}>
-          {Object.keys(PINS).map(k => <img key={k} src={IMG(PINS[k].img + '.png')} alt={PINS[k].name} className={p.pins.includes(k) ? s.pinOn : s.pinOff} title={PINS[k].how} />)}
+          {Object.keys(PINS).map(k => (
+            <figure key={k} className={`${s.pinSlot} ${p.pins.includes(k) ? s.pinOn : s.pinOff}`}>
+              <span>{p.pins.includes(k) ? <img src={IMG(PINS[k].img + '.png')} alt={PINS[k].name} /> : '?'}</span>
+              <figcaption>{p.pins.includes(k) ? PINS[k].name : PINS[k].how}</figcaption>
+            </figure>
+          ))}
         </div>
       </section>
 
@@ -103,13 +109,13 @@ export default function FlightBento(p: Props) {
 
       {p.bumpy && (
         <section className={`${s.tile} ${s.bumpy}`} style={{ ['--rot' as any]: '-1deg' }}>
-          <span className={s.wobble}>〰</span><div><b>A little bumpy, ~10 min.</b> <span className={s.hand}>The clouds are just excited. Seatbelt on.</span></div>
+          <span className={s.wobble}>〰</span><div><b>A little bumpy, ~10 min.</b> <span className={s.hand}>Nothing the captain hasn’t seen. Belt on, glass down.</span></div>
         </section>
       )}
 
       <section className={`${s.tile} ${s.bag}`} style={{ ['--rot' as any]: '2.4deg' }}>
         <img src={IMG('lego_727.jpg')} alt="Vintage LEGO Lufthansa 727" />
-        <span className={s.hand}>the real one, 1972 — ask the crew for a kit</span>
+        <span className={s.hand}>the real one, 1972 — the crew keep a boxed kit for you</span>
       </section>
     </div>
   );
