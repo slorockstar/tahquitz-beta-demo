@@ -16,6 +16,7 @@ export default function Builder({ onClose, onDone }: { onClose: () => void; onDo
   const [placed, setPlaced] = useState<number[]>([]);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [miss, setMiss] = useState<number | null>(null);
+  const [misses, setMisses] = useState<Record<number, number>>({}); // the outline only lights up after two wrong tries
   const [k, setK] = useState(1);
   const board = useRef<SVGSVGElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -31,7 +32,7 @@ export default function Builder({ onClose, onDone }: { onClose: () => void; onDo
       const r = board.current!.getBoundingClientRect(); const p = PIECES[drag.i];
       const sx = (e.clientX - drag.gx - r.left) / k + VB.x, sy = (e.clientY - drag.gy - r.top) / k + VB.y;
       if (Math.hypot(sx - p.x0, sy - p.y0) < SNAP) { setPlaced(pl => [...pl, drag.i]); buzz([6, 20, 14]); }
-      else { setMiss(drag.i); buzz(4); setTimeout(() => setMiss(null), 500); }
+      else { setMiss(drag.i); setMisses(m => ({ ...m, [drag.i]: (m[drag.i] ?? 0) + 1 })); buzz(4); setTimeout(() => setMiss(null), 500); }
       setDrag(null);
     };
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up, { once: true });
@@ -50,12 +51,12 @@ export default function Builder({ onClose, onDone }: { onClose: () => void; onDo
       <div className={`${s.tile} ${s.boardTile} ${done ? s.boardDone : ''}`} style={{ ['--rot' as any]: '0deg' }}>
         <svg ref={board} viewBox={`${VB.x} ${VB.y} ${VB.w} ${VB.h}`} className={s.board}>
           {BRICKS.map((b, i) => <rect key={i} x={b.x + 1} y={b.y + 1} width={U - 2} height={U - 2} rx="1.2" className={s.ghost} />)}
-          {drag && (() => { const p = PIECES[drag.i]; return <rect x={p.x0 - 2} y={p.y0 - 2} width={p.w + 4} height={p.h + 4} rx="3" className={s.target} />; })()}
+          {drag && (misses[drag.i] ?? 0) >= 2 && (() => { const p = PIECES[drag.i]; return <rect x={p.x0 - 2} y={p.y0 - 2} width={p.w + 4} height={p.h + 4} rx="3" className={s.target} />; })()}
           {placed.map(i => <g key={i} className={s.snapped}>{PIECES[i].bricks.map((b, j) => <BrickG key={j} b={b} />)}</g>)}
         </svg>
         {done && <span className={s.builtStamp}>LH · 1972</span>}
       </div>
-      <p className={s.hand}>{done ? 'The wings pin is on your corkboard.' : drag ? `Find where the ${PIECES[drag.i].name.toLowerCase()} goes…` : 'Drag a piece onto its outline. Close is good enough.'}</p>
+      <p className={s.hand}>{done ? 'The wings pin is on your corkboard.' : drag ? ((misses[drag.i] ?? 0) >= 2 ? `There — the yellow outline.` : `Where does the ${PIECES[drag.i].name.toLowerCase()} go?`) : 'Drag each piece to where it belongs. Stuck? Miss twice and we’ll show you.'}</p>
       <div className={s.tray}>
         {TRAY.filter(i => !placed.includes(i)).map(i => { const p = PIECES[i]; return (
           <button key={i} className={`${s.trayPiece} ${drag?.i === i ? s.lifted : ''} ${miss === i ? s.miss : ''}`}
