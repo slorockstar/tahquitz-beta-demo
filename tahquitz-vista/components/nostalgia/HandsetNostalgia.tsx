@@ -50,6 +50,9 @@ export default function HandsetNostalgia() {
   const [demo, setDemo] = useState(false);
   const [quizNow, setQuizNow] = useState(0);
   const [hint, setHint] = useState<{ k: number; m: string } | null>(null);
+  const [plain, setPlain] = useState(false);
+  useEffect(() => { setPlain(localStorage.getItem('nostPlain') === '1'); }, []);
+  const togglePlain = () => { setPlain(p => { localStorage.setItem('nostPlain', p ? '0' : '1'); return !p; }); buzz([8, 30, 8]); };
   const say = (m: string) => { const k = Date.now(); setHint({ k, m }); setTimeout(() => setHint(h => (h?.k === k ? null : h)), 1800); };
   const screenRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -105,15 +108,18 @@ export default function HandsetNostalgia() {
   }
 
   return (
-    <main className={n.paper}>
+    <main className={`${n.paper} ${plain ? n.plain : ''}`}>
       <h1 className={n.srOnly}>Tahquitz Nostalgia Handset — Lufthansa First Class</h1>
       <div className={n.device}>
-        <div ref={screenRef} className={n.screen}
+        <div ref={screenRef} id="nost-screen" className={n.screen}
           onPointerDown={e => { swipe.current = { x: e.clientX, y: e.clientY }; }}
           onPointerUp={e => { const d = swipe.current; swipe.current = null; if (!d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(e.clientY - d.y) * 1.4) step(dx < 0 ? 1 : -1, e.clientX, e.clientY); }}>
 
           <button id="crew-call" className={`${n.bell} ${crew ? n.bellOn : ''}`} onPointerDown={e => e.stopPropagation()} onClick={callCrew} aria-pressed={crew}>
             <span>🛎</span>{crew ? 'Anna’s coming' : 'Ring'}
+          </button>
+          <button id="plain-toggle" className={n.modeBtn} onPointerDown={e => e.stopPropagation()} onClick={togglePlain} aria-pressed={plain} aria-label="Plain display">
+            <span className={n.modeTrack}><i /></span>{plain ? 'Plain' : 'Classic'}
           </button>
 
           <div className={n.content} key={screen} ref={contentRef} data-scroll onScroll={e => setScrollY((e.currentTarget as HTMLDivElement).scrollTop)}>
@@ -195,7 +201,7 @@ export default function HandsetNostalgia() {
             </div>
           )}
 
-          <Stickers />
+          {!plain && <Stickers />}
           <PinToast k={fresh} />
           <ClaySaver />
           <Loader />

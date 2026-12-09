@@ -7,6 +7,7 @@
 //  • TagMenu    — luggage tags on a string; hold one for its shortcuts
 //  • Deutsch    — Deutschstunde: flashcards of untranslatable words + a little quiz (five right earns a pin)
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import s from './nostalgia.module.css';
 import type { CrateItem } from '@/components/basic/Crate';
 import { type NP, durOf } from '@/components/basic/NowPlaying';
@@ -34,13 +35,14 @@ export function Shelf({ items, kind, nowId, playing, onPlay, onOpen }: { items: 
       {items.map((it, i) => (
         <button key={it.id} className={`${s.tile} ${music ? s.sleeve : s.tape} ${i % 5 === 0 ? s.big : ''} ${nowId === it.id ? s.isNow : ''}`}
           style={{ ['--rot' as any]: ROT[i % ROT.length] + 'deg', animationDelay: `${(i % 6) * 60}ms` }}
-          onPointerDown={e => e.stopPropagation()} onClick={() => { buzz(); setPeek(i); }}>
+          onPointerDown={e => e.stopPropagation()} onClick={() => { buzz(12); onPlay(i); }}>
           <img src={it.art} alt="" loading="lazy" />
           {!music && <i className={s.tapeSpine}>{it.title}</i>}
           <span className={s.sleeveTxt}><b>{it.title}</b><em>{it.sub}</em></span>
+          <span role="button" aria-label="Notes" className={s.info} onClick={e => { e.stopPropagation(); buzz(); setPeek(i); }}>i</span>
         </button>
       ))}
-      {peek != null && (() => { const it = items[peek]; return (
+      {peek != null && typeof document !== 'undefined' && document.getElementById('nost-screen') && createPortal((() => { const it = items[peek]; return (
         <div className={s.modal} onPointerDown={e => e.stopPropagation()} onClick={() => setPeek(null)}>
           <div className={`${s.tile} ${s.notes}`} style={{ ['--rot' as any]: '-1deg' }} onClick={e => e.stopPropagation()}>
             <img src={it.art} alt="" className={music ? s.notesArt : s.notesPoster} />
@@ -54,7 +56,7 @@ export function Shelf({ items, kind, nowId, playing, onPlay, onOpen }: { items: 
               <button className={s.paperBtn} onClick={() => setPeek(null)}>Back on the shelf</button>
             </div>
           </div>
-        </div>); })()}
+        </div>); })(), document.getElementById('nost-screen')!)}
     </div>
   );
 }
