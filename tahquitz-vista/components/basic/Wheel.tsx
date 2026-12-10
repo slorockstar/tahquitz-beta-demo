@@ -57,18 +57,23 @@ export default function Wheel({ items, kind, nowId, onPlay, tilt = { x: 0, y: 0 
         wheelT.current = setTimeout(settle, 160);
       }}>
 
-      {/* the glass globe the sleeves ride on */}
-      <div className={s.globe} aria-hidden><span className={s.lat} /><span className={s.lon} /><span className={s.lon2} /></div>
-      {/* the wheel */}
-      <div className={`${s.ring} ${live ? s.live : ''}`}>
+      {/* the queue: sleeves waiting behind in layers, the next one comes forward from the back */}
+      <div className={`${s.stack} ${live ? s.live : ''}`}>
         {items.map((x, k) => {
           let d = k - rot; d = ((d % N) + N + N / 2) % N - N / 2; // shortest way round
-          const a = d * step; if (Math.abs(a) > 100) return null;
+          if (d < -1.4 || d > 5.4 || Math.abs(d) < 0.5) return null; // the front one is drawn by the layered sleeve
+          const back = Math.max(0, d);
           return (
-            <button key={x.id} className={`${s.ringItem} ${music ? '' : s.ringTape} ${k === i ? s.ringFront : ''} ${nowId === x.id ? s.isNow : ''}`}
-              style={{ transform: `rotateX(${-a}deg) translateZ(var(--R))`, opacity: 1 - Math.abs(a) / 120, filter: `blur(${Math.max(0, Math.abs(a) - 12) / 28}px) brightness(${1 - Math.abs(a) / 220})` }}
-              onClick={() => { if (k !== i) { setRot(r => r + d); } }}>
+            <button key={x.id} className={`${s.card} ${music ? '' : s.cardTape} ${nowId === x.id ? s.isNow : ''}`}
+              style={{
+                transform: d < 0 ? `translate3d(${d * 60}px, ${-d * 80}px, ${-d * 260}px) rotateY(-8deg)` : `translate3d(${d * 34}px, ${d * -62}px, ${d * -190}px) rotateY(-16deg)`,
+                opacity: d < 0 ? Math.max(0, 1 + d * 1.1) : 1 - back / 6.5,
+                filter: `blur(${Math.max(0, back - 1.2) * 0.7}px)`,
+                zIndex: 100 - Math.round(d * 10),
+              }}
+              onClick={() => setRot(r => r + d)}>
               <img src={x.art} alt="" />
+              <span className={s.cardTag}><b>{x.title}</b><em>{x.sub}</em></span>
             </button>
           );
         })}
