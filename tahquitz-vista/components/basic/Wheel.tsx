@@ -19,6 +19,7 @@ export default function Wheel({ items, kind, nowId, onPlay, tilt = { x: 0, y: 0 
   const pts = useRef(new Map<number, { x: number; y: number }>());
   const g = useRef<{ y: number; r: number; d0: number; o0: number; lastTap: number }>({ y: 0, r: 0, d0: 0, o0: 0, lastTap: 0 });
   const wheelT = useRef<any>(0);
+  const moved = useRef(false); // a drag shouldn't also count as a tap on a sleeve
   const i = ((Math.round(rot) % N) + N) % N; const it = items[i];
   const step = 360 / Math.max(N, 14);
 
@@ -32,13 +33,14 @@ export default function Wheel({ items, kind, nowId, onPlay, tilt = { x: 0, y: 0 
       onPointerDown={e => {
         e.stopPropagation(); (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
         pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); setLive(true);
-        if (pts.current.size === 1) { g.current.y = e.clientY; g.current.r = rot; }
+        if (pts.current.size === 1) { g.current.y = e.clientY; g.current.r = rot; moved.current = false; }
         if (pts.current.size === 2) { g.current.d0 = dist(); g.current.o0 = open; }
       }}
       onPointerMove={e => {
         if (!pts.current.has(e.pointerId)) return; pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pts.current.size >= 2) setOpen(clamp(g.current.o0 + (dist() - g.current.d0) / 220, 0, 1));
-        else if (open < 0.15) setRot(g.current.r - (e.clientY - g.current.y) / 70);
+        if (Math.abs(e.clientY - g.current.y) > 8 || pts.current.size > 1) moved.current = true;
+        if (pts.current.size >= 2) {} else if (open < 0.15) setRot(g.current.r - (e.clientY - g.current.y) / 70);
       }}
       onPointerUp={e => {
         const moved = Math.abs(e.clientY - g.current.y) > 8;
@@ -61,26 +63,25 @@ export default function Wheel({ items, kind, nowId, onPlay, tilt = { x: 0, y: 0 
       <div className={`${s.stack} ${live ? s.live : ''}`}>
         {items.map((x, k) => {
           let d = k - rot; d = ((d % N) + N + N / 2) % N - N / 2; // shortest way round
-          if (d < -1.4 || d > 5.4 || Math.abs(d) < 0.5) return null; // the front one is drawn by the layered sleeve
-          const back = Math.max(0, d);
+          if (d < -1.3 || d > 5.4) return null;
+          const back = Math.max(0, d); const front = Math.abs(d) < 0.5;
           return (
-            <button key={x.id} className={`${s.card} ${music ? '' : s.cardTape} ${nowId === x.id ? s.isNow : ''}`}
+            <button key={x.id} className={`${s.card} ${music ? '' : s.cardTape} ${front ? s.cardFront : ''} ${nowId === x.id ? s.isNow : ''}`}
               style={{
-                transform: d < 0 ? `translate3d(${d * 60}px, ${-d * 80}px, ${-d * 260}px) rotateY(-8deg)` : `translate3d(${d * 34}px, ${d * -62}px, ${d * -190}px) rotateY(-16deg)`,
-                opacity: d < 0 ? Math.max(0, 1 + d * 1.1) : 1 - back / 6.5,
-                filter: `blur(${Math.max(0, back - 1.2) * 0.7}px)`,
+                transform: d < 0 ? `translate(${d * 40}px, ${-d * 70}px) scale(${1 - d * 0.12})` : `translate(${d * 30}px, ${d * -46}px) scale(${1 - d * 0.1})`,
+                opacity: front && open > 0.02 ? 0 : d < 0 ? Math.max(0, 1 + d * 1.2) : 1 - back / 6,
                 zIndex: 100 - Math.round(d * 10),
               }}
-              onClick={() => setRot(r => r + d)}>
+              onClick={() => { if (moved.current) return; front ? setOpen(1) : setRot(r => r + d); }}>
               <img src={x.art} alt="" />
-              <span className={s.cardTag}><b>{x.title}</b><em>{x.sub}</em></span>
+              {!front && <span className={s.cardTag}><b>{x.title}</b><em>{x.sub}</em></span>}
             </button>
           );
         })}
       </div>
 
       {/* the front sleeve, splitting into layers */}
-      <div className={`${s.layers} ${live ? s.live : ''}`} key={it.id}>
+      <div className={`${s.layers} ${live ? s.live : ''}`} key={it.id} style={{ opacity: open > 0.02 ? 1 : 0, pointerEvents: open > 0.02 ? 'auto' : 'none' }}>
         <div className={s.layer} style={{ ['--z' as any]: 0 }}><span className={s.lBack} style={{ backgroundImage: `url("${it.art}")` }} /></div>
         <div className={s.layer} style={{ ['--z' as any]: 1 }}><span className={music ? s.lDisc : s.lTape}>{music ? <i style={{ backgroundImage: `url("${it.art}")` }} /> : <><i /><i /></>}</span></div>
         <div className={s.layer} style={{ ['--z' as any]: 2 }}><img className={music ? s.lCover : s.lPoster} src={it.art} alt={it.title} /></div>
