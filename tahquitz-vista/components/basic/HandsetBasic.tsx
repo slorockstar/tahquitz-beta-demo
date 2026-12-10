@@ -283,7 +283,7 @@ export default function HandsetBasic() {
                     <button id="shelf-wheel" aria-pressed={shelf === 'wheel'} onClick={() => pickShelf('wheel')}>Wheel</button>
                   </div>
                 </header>
-                {shelf === 'wheel' ? <Wheel items={items} kind={screen as 'Music' | 'Movies'} nowId={np?.list[np.i]?.id}
+                {shelf === 'wheel' ? <Wheel items={items} tilt={tilt} kind={screen as 'Music' | 'Movies'} nowId={np?.list[np.i]?.id}
                   onPlay={i => setNp({ list: items, i, kind: screen as 'Music' | 'Movies', playing: true, t: 0, open: true })} /> : <Crate items={items} tilt={tilt} kind={screen} wide={land} onCompact={setCompact} nowId={np?.list[np.i]?.id} playing={!!np?.playing}
                   onToggle={(i, p) => setNp(n => (n && n.list[n.i]?.id === items[i].id ? { ...n, playing: p } : p ? { list: items, i, kind: screen as 'Music' | 'Movies', playing: true, t: 0 } : n))}
                   onSeek={sec => setNp(n => n && { ...n, t: Math.max(0, n.t + sec) })} onPlay={i => setNp({ list: items, i, kind: screen as 'Music' | 'Movies', playing: true, t: 0, open: true })} />}

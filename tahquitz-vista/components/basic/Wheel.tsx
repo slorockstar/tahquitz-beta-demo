@@ -11,7 +11,7 @@ import type { CrateItem } from './Crate';
 const buzz = (p: number | number[] = 6) => { try { navigator.vibrate?.(p as any); } catch {} };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-export default function Wheel({ items, kind, nowId, onPlay }: { items: CrateItem[]; kind: 'Music' | 'Movies'; nowId?: string; onPlay: (i: number) => void }) {
+export default function Wheel({ items, kind, nowId, onPlay, tilt = { x: 0, y: 0 } }: { items: CrateItem[]; kind: 'Music' | 'Movies'; nowId?: string; onPlay: (i: number) => void; tilt?: { x: number; y: number } }) {
   const N = items.length; const music = kind === 'Music';
   const [rot, setRot] = useState(0);
   const [open, setOpen] = useState(0);
@@ -28,7 +28,7 @@ export default function Wheel({ items, kind, nowId, onPlay }: { items: CrateItem
   useEffect(() => { if (open === 1) buzz([8, 30, 12]); }, [open === 1]); // eslint-disable-line
 
   return (
-    <div className={s.wheelStage} style={{ ['--o' as any]: open }}
+    <div className={s.wheelStage} style={{ ['--o' as any]: open, ['--tx' as any]: `${tilt.x * 0.25}deg`, ['--ty' as any]: `${tilt.y * 0.2}deg`, ['--spin' as any]: `${rot * step}deg` }}
       onPointerDown={e => {
         e.stopPropagation(); (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
         pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); setLive(true);
@@ -57,6 +57,8 @@ export default function Wheel({ items, kind, nowId, onPlay }: { items: CrateItem
         wheelT.current = setTimeout(settle, 160);
       }}>
 
+      {/* the glass globe the sleeves ride on */}
+      <div className={s.globe} aria-hidden><span className={s.lat} /><span className={s.lon} /><span className={s.lon2} /></div>
       {/* the wheel */}
       <div className={`${s.ring} ${live ? s.live : ''}`}>
         {items.map((x, k) => {
@@ -64,7 +66,7 @@ export default function Wheel({ items, kind, nowId, onPlay }: { items: CrateItem
           const a = d * step; if (Math.abs(a) > 100) return null;
           return (
             <button key={x.id} className={`${s.ringItem} ${music ? '' : s.ringTape} ${k === i ? s.ringFront : ''} ${nowId === x.id ? s.isNow : ''}`}
-              style={{ transform: `rotateX(${-a}deg) translateZ(var(--R))`, opacity: 1 - Math.abs(a) / 110 }}
+              style={{ transform: `rotateX(${-a}deg) translateZ(var(--R))`, opacity: 1 - Math.abs(a) / 120, filter: `blur(${Math.max(0, Math.abs(a) - 12) / 28}px) brightness(${1 - Math.abs(a) / 220})` }}
               onClick={() => { if (k !== i) { setRot(r => r + d); } }}>
               <img src={x.art} alt="" />
             </button>
