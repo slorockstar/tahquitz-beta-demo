@@ -132,3 +132,10 @@
 .cardFront { box-shadow: 0 0 0 1.5px #fff, -2px 2px 0 #26387a, -4px 4px 0 #1c2d69, -6px 6px 0 #142359, -24px 36px 60px -18px rgba(5,22,77,.6); }
 .layers { left: 26px; top: 64%; width: 190px; height: 190px; animation: none; transition: transform .8s cubic-bezier(.2,1.2,.3,1), opacity .25s; }
 .wheelHint { top: calc(64% + 108px); left: 26px; right: 26px; }
+
+/* ---- v5: thumb arc — sleeves on a curve, receding up-right and down-right ---- */
+.wheelStage { height: 480px; }
+.stack, .layers { top: 56%; left: 20px; width: 176px; height: 176px; }
+.card { transform-origin: 50% 50%; }
+.cardTag { padding: 6px 9px 8px; }
+.wheelHint { top: 0; left: 26px; right: 26px; }

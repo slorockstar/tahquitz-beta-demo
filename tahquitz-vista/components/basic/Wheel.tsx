@@ -63,14 +63,15 @@ export default function Wheel({ items, kind, nowId, onPlay, tilt = { x: 0, y: 0 
       <div className={`${s.stack} ${live ? s.live : ''}`}>
         {items.map((x, k) => {
           let d = k - rot; d = ((d % N) + N + N / 2) % N - N / 2; // shortest way round
-          if (d < -1.3 || d > 5.4) return null;
-          const back = Math.max(0, d); const front = Math.abs(d) < 0.5;
+          if (Math.abs(d) > 3.8) return null;
+          const front = Math.abs(d) < 0.5;
           return (
             <button key={x.id} className={`${s.card} ${music ? '' : s.cardTape} ${front ? s.cardFront : ''} ${nowId === x.id ? s.isNow : ''}`}
               style={{
-                transform: d < 0 ? `translate(${d * 40}px, ${-d * 70}px) scale(${1 - d * 0.12})` : `translate(${d * 30}px, ${d * -46}px) scale(${1 - d * 0.1})`,
-                opacity: front && open > 0.02 ? 0 : d < 0 ? Math.max(0, 1 + d * 1.2) : 1 - back / 6,
-                zIndex: 100 - Math.round(d * 10),
+                transform: `translate(${(1 - Math.cos(d * 0.36)) * 260 + Math.abs(d) * 14}px, ${-Math.sin(d * 0.36) * 200}px) scale(${1 - Math.abs(d) * 0.11})`, // an arc bowing left, receding up-right and down-right
+                opacity: front && open > 0.02 ? 0 : Math.max(0, 1 - Math.abs(d) / 4.2),
+                filter: `blur(${Math.max(0, Math.abs(d) - 1) * 0.8}px)`,
+                zIndex: 100 - Math.round(Math.abs(d) * 10),
               }}
               onClick={() => { if (moved.current) return; front ? setOpen(1) : setRot(r => r + d); }}>
               <img src={x.art} alt="" />
