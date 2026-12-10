@@ -31,7 +31,7 @@ export default function Wheel({ items, kind, nowId, onPlay, tilt = { x: 0, y: 0 
   return (
     <div className={s.wheelStage} style={{ ['--o' as any]: open, ['--tx' as any]: `${tilt.x * 0.25}deg`, ['--ty' as any]: `${tilt.y * 0.2}deg`, ['--spin' as any]: `${rot * step}deg` }}
       onPointerDown={e => {
-        e.stopPropagation(); (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+        e.stopPropagation(); // no pointer capture: it would swallow taps on the sleeves
         pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); setLive(true);
         if (pts.current.size === 1) { g.current.y = e.clientY; g.current.r = rot; moved.current = false; }
         if (pts.current.size === 2) { g.current.d0 = dist(); g.current.o0 = open; }
