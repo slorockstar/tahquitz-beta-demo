@@ -1,0 +1,79 @@
+'use client';
+// Pulse — the Basic handset stripped to its heartbeat. Same liquid navigation and star globe;
+// every other room is a field of living dots you can touch. Function comes back later, piece by piece.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import s from '@/components/basic/basic.module.css';
+import p from './pulse.module.css';
+import Orbit from '@/components/basic/Orbit';
+import Globe from '@/components/basic/StarSphere';
+import DotField, { type DotMode } from './DotField';
+
+type Screen = 'Journey' | 'Music' | 'Movies' | 'Light' | 'Seat';
+const SCREENS: Screen[] = ['Journey', 'Music', 'Movies', 'Light', 'Seat'];
+const MODE: Record<Exclude<Screen, 'Journey'>, DotMode> = { Music: 'music', Movies: 'movies', Light: 'light', Seat: 'seat' };
+const WORD: Record<Screen, string> = { Journey: '6h 02m', Music: 'tap to play', Movies: 'tap for the next', Light: 'drag', Seat: 'drag to recline' };
+const WAVE = ['#0d2f86', '#1a4fb8', '#06195a'];
+const MOMENTS = [{ t: 0.16, label: 'Dinner', icon: '◐', detail: [] }, { t: 0.44, label: 'Movie', icon: '▶', detail: [] }, { t: 0.62, label: 'Rest', icon: '☾', detail: [] }, { t: 0.86, label: 'Breakfast', icon: '◑', detail: [] }];
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const buzz = (ms = 10) => { try { navigator.vibrate?.(ms); } catch {} };
+
+export default function HandsetPulse() {
+  const [screen, setScreen] = useState<Screen>('Journey');
+  const [wave, setWave] = useState<{ x: number; y: number; color: string; key: number } | null>(null);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const [val, setVal] = useState<number | null>(null);
+  const screenRef = useRef<HTMLDivElement>(null);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const base = useRef<{ x: number; y: number } | null>(null);
+
+  const go = useCallback((to: Screen, cx?: number, cy?: number) => {
+    if (to === screen || wave) return;
+    const r = screenRef.current?.getBoundingClientRect();
+    setWave({ x: r && cx != null ? cx - r.left : (r?.width ?? 380) / 2, y: r && cy != null ? cy - r.top : (r?.height ?? 800) / 2, color: WAVE[SCREENS.indexOf(to) % WAVE.length], key: Date.now() });
+    buzz(14);
+    setTimeout(() => { setScreen(to); setVal(null); }, 560);
+    setTimeout(() => setWave(null), 1100);
+  }, [screen, wave]);
+  const step = (d: number, x?: number, y?: number) => { const i = SCREENS.indexOf(screen) + d; if (i >= 0 && i < SCREENS.length) go(SCREENS[i], x, y); };
+
+  useEffect(() => {
+    const onOri = (e: DeviceOrientationEvent) => { const raw = { x: e.beta ?? 0, y: e.gamma ?? 0 }; if (!base.current) base.current = raw; setTilt({ x: clamp(raw.x - base.current.x, -40, 40), y: clamp(raw.y - base.current.y, -60, 60) }); };
+    const onMouse = (e: MouseEvent) => setTilt({ x: (e.clientY / window.innerHeight - 0.5) * 30, y: (e.clientX / window.innerWidth - 0.5) * 60 });
+    window.addEventListener('deviceorientation', onOri); window.addEventListener('mousemove', onMouse);
+    return () => { window.removeEventListener('deviceorientation', onOri); window.removeEventListener('mousemove', onMouse); };
+  }, []);
+
+  return (
+    <main className={s.page}>
+      <h1 className={s.srOnly}>Tahquitz Pulse Handset</h1>
+      <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
+        <filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="14" result="b" /><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" /></filter>
+      </svg>
+      <div className={s.device} style={{ transform: `perspective(1400px) rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.15}deg)` }}>
+        <div ref={screenRef} className={s.screen}
+          onPointerDown={e => { swipe.current = { x: e.clientX, y: e.clientY }; }}
+          onPointerUp={e => { const d = swipe.current; swipe.current = null; if (!d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - d.y)) step(dx < 0 ? 1 : -1, e.clientX, e.clientY); }}>
+          <div className={p.breath} />
+
+          <div className={p.room} key={screen}>
+            <div className={p.word}>
+              <span>{screen === 'Journey' ? 'New York' : screen}</span>
+              <b>{val != null ? `${Math.round(val * 100)}%` : WORD[screen]}</b>
+            </div>
+            {screen === 'Journey'
+              ? <div className={p.field}><Globe progress={0.42} tilt={tilt} moments={MOMENTS} onZoom={() => {}} onPeek={() => {}} /></div>
+              : <div className={p.field}><DotField mode={MODE[screen]} tilt={tilt} onValue={setVal} /></div>}
+          </div>
+
+          <Orbit items={SCREENS} current={screen} onGo={go} tilt={tilt} onShortcut={() => buzz()} />
+
+          {wave && (
+            <div className={s.wave} key={wave.key} style={{ ['--wc' as any]: wave.color }}>
+              {[0, 1, 2, 3, 4].map(i => <span key={i} className={s.waveBall} style={{ left: wave.x + (i - 2) * 26, top: wave.y + ((i * 37) % 5 - 2) * 22, animationDelay: `${i * 45}ms` }} />)}
+            </div>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
