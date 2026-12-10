@@ -8,6 +8,8 @@ import s from './basic.module.css';
 import { fmtMins, fmtSecs } from '@/components/dashboard/firstLibrary';
 import { B_ALBUMS as ALBUMS, B_FILMS as FILMS } from './basicLibrary';
 import Crate, { type CrateItem } from './Crate';
+import Wheel from './Wheel';
+import w from './wheel.module.css';
 import Seat from './Seat';
 import Orbit from './Orbit';
 import Globe from './StarSphere';
@@ -82,6 +84,9 @@ export default function HandsetBasic() {
   const [vibe, setVibe] = useState<[string, string] | null>(null);
   const [ambient, setAmbient] = useState('Now playing');
   const [compact, setCompact] = useState(false);
+  const [shelf, setShelf] = useState<'crate' | 'wheel'>('crate'); // alternate browse mode, remembered per device
+  useEffect(() => { if (localStorage.getItem('basicShelf') === 'wheel') setShelf('wheel'); }, []);
+  const pickShelf = (m: 'crate' | 'wheel') => { setShelf(m); localStorage.setItem('basicShelf', m); buzz(); };
   const [scrollY, setScrollY] = useState(0);
   const contentRef = useRef<HTMLDivElement>(null);
   const [tilt, setTilt] = useState<Tilt>({ x: 0, y: 0 });
@@ -272,10 +277,16 @@ export default function HandsetBasic() {
                 <header className={`${s.top} ${s.sticky} ${compact ? s.topCompact : ''}`}>
                   <div className={s.eyebrow}>{screen === 'Music' ? 'Your crate · ' + items.length + ' records' : 'Tonight’s shelf · ' + items.length + ' titles'}</div>
                   <h2 className={s.title}><b>{screen}</b></h2>
+                  <div className={w.modeSwitch} onPointerDown={e => e.stopPropagation()}>
+                    <span className={w.modePill} style={{ transform: `translateX(${shelf === 'wheel' ? '100%' : '0'})` }} />
+                    <button id="shelf-crate" aria-pressed={shelf === 'crate'} onClick={() => pickShelf('crate')}>Crate</button>
+                    <button id="shelf-wheel" aria-pressed={shelf === 'wheel'} onClick={() => pickShelf('wheel')}>Wheel</button>
+                  </div>
                 </header>
-                <Crate items={items} tilt={tilt} kind={screen} wide={land} onCompact={setCompact} nowId={np?.list[np.i]?.id} playing={!!np?.playing}
+                {shelf === 'wheel' ? <Wheel items={items} kind={screen as 'Music' | 'Movies'} nowId={np?.list[np.i]?.id}
+                  onPlay={i => setNp({ list: items, i, kind: screen as 'Music' | 'Movies', playing: true, t: 0, open: true })} /> : <Crate items={items} tilt={tilt} kind={screen} wide={land} onCompact={setCompact} nowId={np?.list[np.i]?.id} playing={!!np?.playing}
                   onToggle={(i, p) => setNp(n => (n && n.list[n.i]?.id === items[i].id ? { ...n, playing: p } : p ? { list: items, i, kind: screen as 'Music' | 'Movies', playing: true, t: 0 } : n))}
-                  onSeek={sec => setNp(n => n && { ...n, t: Math.max(0, n.t + sec) })} onPlay={i => setNp({ list: items, i, kind: screen as 'Music' | 'Movies', playing: true, t: 0, open: true })} />
+                  onSeek={sec => setNp(n => n && { ...n, t: Math.max(0, n.t + sec) })} onPlay={i => setNp({ list: items, i, kind: screen as 'Music' | 'Movies', playing: true, t: 0, open: true })} />}
               </>
             )}
 
