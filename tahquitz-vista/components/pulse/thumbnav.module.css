@@ -63,3 +63,7 @@
 .lift .orb { transform: scale(1.25); animation: none; transition: none; box-shadow: 0 24px 40px -10px rgba(0,0,0,.55), 0 0 0 10px rgba(0,175,203,.25); }
 /* wider arc: icons sit further apart */
 .arcTrack { left: calc(var(--ox) - 152px); top: calc(var(--oy) - 152px); width: 304px; height: 304px; }
+/* taps on rooms are resolved by geometry on the scrim, so the animated buttons never steal or mis-route a touch */
+.open .item, .open .item span { pointer-events: none !important; }
+.scrim { z-index: 1; }
+.flip { z-index: 4; }

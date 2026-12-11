@@ -51,6 +51,15 @@ export default function ThumbNav<T extends string>({ items, current, onGo, onOpe
   const fits = (rot: number, rr: number) => items.every((_, i) => { const p = raw(i, rot, rr); const x = O.x + p.x, y = O.y + p.y; return x > 40 && x < size.w - 40 && y > 40 && y < size.h - 40; });
   let fitRot = 0, fitR = R; search: for (const rr of [R, 140, 128, 116, 104]) for (const f of [1, 0.75, 0.5, 0.25, 0, -0.25, -0.5]) { const rot = (left ? 0.44 : -0.44) * f; if (fits(rot, rr)) { fitRot = rot; fitR = rr; break search; } fitR = rr; }
   const pos = (i: number) => raw(i, fitRot, fitR);
+  const tapStart = useRef<{ x: number; y: number } | null>(null);
+  // which item covers this point: its 56px circle (+ a little slack) or the label right under it
+  const tapHit = (cx: number, cy: number) => {
+    const r = root.current!.getBoundingClientRect(); let best: number | null = null, bd = Infinity;
+    items.forEach((_, i) => { const p = pos(i); const dx = cx - (r.left + O.x + p.x), dy = cy - (r.top + O.y + p.y);
+      const inCircle = dx * dx + dy * dy < 38 * 38, inLabel = Math.abs(dx) < 36 && dy > 0 && dy < 54;
+      if (inCircle || inLabel) { const d = dx * dx + (dy > 0 ? Math.max(0, dy - 26) : dy) ** 2; if (d < bd) { bd = d; best = i; } } });
+    return best;
+  };
   const nearest = (cx: number, cy: number) => {
     const r = root.current!.getBoundingClientRect(); const ox = r.left + O.x, oy = r.top + O.y;
     let best: number | null = null, bd = 60 * 60;
@@ -66,14 +75,18 @@ export default function ThumbNav<T extends string>({ items, current, onGo, onOpe
   return (
     <div ref={root} className={`${s.nav} ${open ? s.open : ''} ${lift ? s.lift : ''}`} style={{ ['--ox' as any]: `${O.x}px`, ['--oy' as any]: `${O.y}px` }}
       onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}>
-      {open && <div className={s.scrim} onClick={close} />}
+      {open && <div className={s.scrim} onPointerDown={e => { tapStart.current = { x: e.clientX, y: e.clientY }; }}
+        onPointerUp={e => {
+          // one layer catches every tap, then we decide by geometry which room's icon OR label was touched
+          const st = tapStart.current; tapStart.current = null; if (st && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 24) return;
+          const i = tapHit(e.clientX, e.clientY); if (i != null) pick(items[i], e.clientX, e.clientY); else close();
+        }} />}
       <div className={s.motes} aria-hidden>{MOTES.map((m, i) => <i key={i} style={{ left: `${m.x}%`, top: `${m.y}%`, width: m.r, height: m.r, filter: `blur(${m.b}px)`, transitionDelay: `${m.d}s`, ['--z' as any]: m.z }} />)}</div>
       <div className={s.arcTrack} style={{ left: O.x - fitR, top: O.y - fitR, width: fitR * 2, height: fitR * 2 }} /><span className={s.ripple} /><span className={`${s.ripple} ${s.ripple2}`} />
       {items.map((t, i) => { const p = pos(i); return (
         <button key={t} id={`nav-${t.toLowerCase()}`} type="button" className={`${s.item} ${current === t ? s.on : ''} ${hot === i ? s.hot : ''}`}
           style={{ ['--x' as any]: `${p.x}px`, ['--y' as any]: `${p.y}px`, ['--d' as any]: `${[0, 1.7, 0.6, 2.9, 1.1][i % 5]}s`, ['--dur' as any]: `${[4.2, 5.6, 4.9, 6.3, 5.1][i % 5]}s`, transitionDelay: open ? `${i * 35}ms` : `${(items.length - i) * 20}ms` }}
-          onClick={e => { e.stopPropagation(); pick(t, e.clientX, e.clientY); }}
-          onTouchEnd={e => { e.stopPropagation(); e.preventDefault(); const c = e.changedTouches[0]; pick(t, c?.clientX, c?.clientY); }}
+          tabIndex={open ? 0 : -1} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') pick(t); }}
           aria-label={LABEL[t] ?? t}>
           <svg viewBox="0 0 24 24">{ICON[t]}</svg><span>{LABEL[t] ?? t}</span>
         </button>); })}
