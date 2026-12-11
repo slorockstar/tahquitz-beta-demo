@@ -22,6 +22,12 @@ export default function HandsetPulse() {
   const [wave, setWave] = useState<{ x: number; y: number; color: string; key: number } | null>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [val, setVal] = useState<number | null>(null);
+  const [full, setFull] = useState(false); // phone mode: drop the device frame and fill the real screen
+  const toggleFull = async () => {
+    const on = !full; setFull(on); buzz(12);
+    try { if (on) await (document.documentElement.requestFullscreen?.({ navigationUI: 'hide' } as any)); else if (document.fullscreenElement) await document.exitFullscreen(); } catch {}
+  };
+  useEffect(() => { const f = () => { if (!document.fullscreenElement && full && document.fullscreenEnabled) setFull(false); }; document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, [full]);
   const screenRef = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const base = useRef<{ x: number; y: number } | null>(null);
@@ -44,16 +50,19 @@ export default function HandsetPulse() {
   }, []);
 
   return (
-    <main className={s.page}>
+    <main className={`${s.page} ${full ? p.fullPage : ''}`}>
       <h1 className={s.srOnly}>Tahquitz Pulse Handset</h1>
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
         <filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="14" result="b" /><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" /></filter>
       </svg>
-      <div className={s.device} style={{ transform: `perspective(1400px) rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.15}deg)` }}>
+      <div className={`${s.device} ${full ? p.fullDevice : ''}`} style={{ transform: full ? 'none' : `perspective(1400px) rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.15}deg)` }}>
         <div ref={screenRef} className={s.screen}
           onPointerDown={e => { swipe.current = { x: e.clientX, y: e.clientY }; }}
           onPointerUp={e => { const d = swipe.current; swipe.current = null; if (!d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - d.y)) step(dx < 0 ? 1 : -1, e.clientX, e.clientY); }}>
           <div className={p.breath} />
+          <button id="fullscreen-toggle" className={p.fullBtn} onPointerDown={e => e.stopPropagation()} onClick={toggleFull} aria-label={full ? 'Exit full screen' : 'Full screen'}>
+            <svg viewBox="0 0 24 24">{full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg>
+          </button>
 
           <div className={p.room} key={screen}>
             <div className={p.word}>
