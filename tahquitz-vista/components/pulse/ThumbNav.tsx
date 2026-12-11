@@ -46,7 +46,7 @@ export default function ThumbNav<T extends string>({ items, current, onGo, onOpe
   const O = clampPos(orb ? orb.x * size.w : size.w * (left ? 0.58 : 0.42), orb ? orb.y * size.h : size.h - 120);
   // the fan always opens toward the middle of the screen, so it never runs off an edge
   const dir = Math.atan2(size.w / 2 - O.x, O.y - size.h * 0.45) * 0.85; // radians from straight up
-  const pos = (i: number) => { const k = left ? items.length - 1 - i : i; const a = dir + (-78 + (k / (items.length - 1)) * 156) * Math.PI / 180; return { x: Math.sin(a) * R, y: -Math.cos(a) * R * 0.92 }; };
+  const pos = (i: number) => { const k = left ? items.length - 1 - i : i; const a = dir + (left ? 0.44 : -0.44) + (-78 + (k / (items.length - 1)) * 156) * Math.PI / 180; return { x: Math.sin(a) * R, y: -Math.cos(a) * R * 0.92 }; };
   const nearest = (cx: number, cy: number) => {
     const r = root.current!.getBoundingClientRect(); const ox = r.left + O.x, oy = r.top + O.y;
     let best: number | null = null, bd = 60 * 60;
