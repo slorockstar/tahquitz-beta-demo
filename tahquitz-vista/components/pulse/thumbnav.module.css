@@ -1,13 +1,13 @@
 /* Thumb-zone nav: navy & turquoise, Helvetica, round. */
-.nav { position: absolute; inset: 0; z-index: 30; pointer-events: none; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; --ox: calc(100% - 46px); }
-.left { --ox: 46px; }
-.scrim { position: absolute; inset: 0; pointer-events: auto; background: radial-gradient(circle at var(--ox) calc(100% - 46px), rgba(3,14,51,.75), rgba(3,14,51,.25) 60%); animation: fade .3s both; }
+.nav { position: absolute; inset: 0; z-index: 30; pointer-events: none; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; --ox: 42%; --oy: calc(100% - 120px); }
+.left { --ox: 58%; }
+.scrim { position: absolute; inset: 0; pointer-events: auto; background: radial-gradient(circle at var(--ox) var(--oy), rgba(3,14,51,.75), rgba(3,14,51,.25) 60%); animation: fade .3s both; }
 @keyframes fade { from { opacity: 0; } }
-.arcTrack { position: absolute; left: calc(var(--ox) - 150px); top: calc(100% - 46px - 150px); width: 300px; height: 300px; border-radius: 50%; border: 1px dashed rgba(255,255,255,.25); opacity: 0; transform: scale(.3); transition: opacity .3s, transform .5s cubic-bezier(.3,1.5,.5,1); pointer-events: none; }
+.arcTrack { position: absolute; left: calc(var(--ox) - 118px); top: calc(var(--oy) - 118px); width: 236px; height: 236px; border-radius: 50%; border: 1px dashed rgba(255,255,255,.25); opacity: 0; transform: scale(.3); transition: opacity .3s, transform .5s cubic-bezier(.3,1.5,.5,1); pointer-events: none; }
 .open .arcTrack { opacity: 1; transform: none; }
 
 .orb {
-  position: absolute; left: calc(var(--ox) - 32px); top: calc(100% - 46px - 32px); width: 64px; height: 64px; border-radius: 50%; border: 0; pointer-events: auto; touch-action: none; cursor: pointer;
+  position: absolute; left: calc(var(--ox) - 32px); top: calc(var(--oy) - 32px); width: 64px; height: 64px; border-radius: 50%; border: 0; pointer-events: auto; touch-action: none; cursor: pointer;
   background: radial-gradient(circle at 35% 30%, #8ff0f2, #22c3cf 55%, #0e97a8); color: #05164d;
   box-shadow: 0 10px 30px -6px rgba(34,195,207,.6), 0 0 0 6px rgba(34,195,207,.15);
   transition: transform .4s cubic-bezier(.3,1.8,.5,1), left .5s cubic-bezier(.3,1.4,.5,1); animation: orbBreath 3.2s ease-in-out infinite;
@@ -18,7 +18,7 @@
 .orbIcon { display: grid; place-items: center; }
 
 .item {
-  position: absolute; left: calc(var(--ox) - 28px); top: calc(100% - 46px - 28px); width: 56px; height: 56px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
+  position: absolute; left: calc(var(--ox) - 28px); top: calc(var(--oy) - 28px); width: 56px; height: 56px; border-radius: 50%; border: 0; padding: 0; cursor: pointer;
   display: grid; place-items: center; color: #fff; background: #0d2f86; box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 10px 24px -8px rgba(0,0,0,.6);
   opacity: 0; transform: translate(0, 0) scale(.3); pointer-events: none;
   transition: transform .55s cubic-bezier(.3,1.6,.5,1), opacity .25s, background .2s, color .2s;
@@ -29,5 +29,18 @@
 .hot { background: #22c3cf !important; color: #05164d !important; }
 .open .hot { transform: translate(var(--x), var(--y)) scale(1.28); }
 
-.flip { position: absolute; left: calc(var(--ox) - 14px); top: calc(100% - 46px - 210px); width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,255,255,.4); background: rgba(3,14,51,.6); color: #fff; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .3s .2s; cursor: pointer; }
+.flip { position: absolute; left: calc(var(--ox) - 14px); top: calc(var(--oy) - 170px); width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,255,255,.4); background: rgba(3,14,51,.6); color: #fff; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .3s .2s; cursor: pointer; }
 .open .flip { opacity: .8; pointer-events: auto; }
+
+/* living motion: the orb keeps sending out rings; open rooms bob and ripple like the globe's dots */
+.ripple { position: absolute; left: calc(var(--ox) - 32px); top: calc(var(--oy) - 32px); width: 64px; height: 64px; border-radius: 50%; border: 1.5px solid rgba(34,195,207,.55); pointer-events: none; animation: ring 2.8s cubic-bezier(.2,.6,.3,1) infinite; }
+.ripple2 { animation-delay: 1.4s; }
+@keyframes ring { from { transform: scale(1); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
+.open .ripple { animation-duration: 1.6s; border-color: rgba(34,195,207,.35); }
+.item::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 1px solid rgba(34,195,207,.5); opacity: 0; }
+.open .item { animation: bob 3.2s ease-in-out var(--d) infinite; }
+.open .item::before { animation: ring 2.4s cubic-bezier(.2,.6,.3,1) var(--d) infinite; }
+@keyframes bob { 50% { translate: 0 -4px; } }
+.open .item svg { animation: breathe 2.6s ease-in-out var(--d) infinite; }
+@keyframes breathe { 50% { transform: scale(1.1); } }
+.on::before { border-color: rgba(255,255,255,.6); }

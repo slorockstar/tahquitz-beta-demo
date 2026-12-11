@@ -25,10 +25,11 @@ export default function ThumbNav<T extends string>({ items, current, onGo }: { i
   useEffect(() => { setLeft(localStorage.getItem('pulseHand') === 'left'); }, []);
 
   // positions on a quarter arc around the corner orb (degrees from straight up, sweeping toward the screen centre)
-  const R = 150;
-  const pos = (i: number) => { const a = (8 + (i / (items.length - 1)) * 74) * Math.PI / 180; return { x: (left ? 1 : -1) * Math.sin(a) * R, y: -Math.cos(a) * R }; };
+  // orb sits in the easy zone (lower middle, a little toward the holding hand's opposite side); rooms fan out above it
+  const R = 118;
+  const pos = (i: number) => { const a = (-78 + (i / (items.length - 1)) * 156) * Math.PI / 180; return { x: (left ? -1 : 1) * Math.sin(a) * R, y: -Math.cos(a) * R * 0.92 }; };
   const nearest = (cx: number, cy: number) => {
-    const r = root.current!.getBoundingClientRect(); const ox = left ? r.left + 46 : r.right - 46, oy = r.bottom - 46;
+    const r = root.current!.getBoundingClientRect(); const ox = r.left + r.width * (left ? 0.58 : 0.42), oy = r.bottom - 120;
     let best: number | null = null, bd = 60 * 60;
     items.forEach((_, i) => { const p = pos(i); const d = (ox + p.x - cx) ** 2 + (oy + p.y - cy) ** 2; if (d < bd) { bd = d; best = i; } });
     return best;
@@ -37,10 +38,10 @@ export default function ThumbNav<T extends string>({ items, current, onGo }: { i
   return (
     <div ref={root} className={`${s.nav} ${left ? s.left : ''} ${open ? s.open : ''}`} onPointerDown={e => e.stopPropagation()}>
       {open && <div className={s.scrim} onClick={() => { setOpen(false); setHot(null); }} />}
-      <div className={s.arcTrack} />
+      <div className={s.arcTrack} /><span className={s.ripple} /><span className={`${s.ripple} ${s.ripple2}`} />
       {items.map((t, i) => { const p = pos(i); return (
         <button key={t} id={`nav-${t.toLowerCase()}`} className={`${s.item} ${current === t ? s.on : ''} ${hot === i ? s.hot : ''}`}
-          style={{ ['--x' as any]: `${p.x}px`, ['--y' as any]: `${p.y}px`, transitionDelay: open ? `${i * 35}ms` : `${(items.length - i) * 20}ms` }}
+          style={{ ['--x' as any]: `${p.x}px`, ['--y' as any]: `${p.y}px`, ['--d' as any]: `${i * 0.35}s`, transitionDelay: open ? `${i * 35}ms` : `${(items.length - i) * 20}ms` }}
           onClick={e => { setOpen(false); setHot(null); onGo(t, e.clientX, e.clientY); }} aria-label={LABEL[t] ?? t}>
           <svg viewBox="0 0 24 24">{ICON[t]}</svg><span>{LABEL[t] ?? t}</span>
         </button>); })}
