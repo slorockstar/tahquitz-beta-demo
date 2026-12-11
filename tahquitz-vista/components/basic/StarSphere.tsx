@@ -24,7 +24,7 @@ const vec = ([lon, lat]: LL) => [Math.cos(lat * D) * Math.sin(lon * D), Math.sin
 
 type Props = {
   progress: number; tilt: { x: number; y: number }; moments: { t: number; label: string }[];
-  onPeek: (i: number | null, x?: number, y?: number) => void; onZoom?: (z: number) => void;
+  onPeek: (i: number | null, x?: number, y?: number) => void; onZoom?: (z: number, center?: [number, number]) => void;
   sun?: boolean; // optional: light the globe from where the sun really is right now (night side falls into shadow)
   onSun?: (x: number, y: number, z: number) => void; // where the sun sits relative to the globe on screen (unit dir + depth)
 };
@@ -247,7 +247,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, su
       onPointerMove={e => {
         const s = st.current; if (!s.pts.has(e.pointerId)) return;
         s.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); s.idle = performance.now();
-        if (s.pts.size === 2) { s.zoomT = Math.max(1, Math.min(3.5, s.z0 * (dist() / s.d0))); props.current.onZoom?.(s.zoomT); return; }
+        if (s.pts.size === 2) { s.zoomT = Math.max(1, Math.min(3.5, s.z0 * (dist() / s.d0))); props.current.onZoom?.(s.zoomT, [-s.yaw / D, s.pitch / D]); return; }
         const dx = e.clientX - s.last.x, dy = e.clientY - s.last.y;
         if (Math.abs(dx) + Math.abs(dy) > 3) { s.moved++; if (s.moved > 2) clearTimeout(s.press); }
         if (!s.peeking) { s.off[0] += dx * 0.006 / s.zoom; s.off[1] = Math.max(-1, Math.min(1, s.off[1] + dy * 0.006 / s.zoom)); }
@@ -255,8 +255,8 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, su
       }}
       onPointerUp={e => { e.stopPropagation(); const s = st.current; { const l = local(e); const vx = (e.clientX - s.last.x), vy = (e.clientY - s.last.y); if (s.moved > 2) s.meteors.push({ x: l.x, y: l.y, vx: vx * 40 || 200, vy: vy * 40, life: 1 }); } s.pts.delete(e.pointerId); clearTimeout(s.press); s.finger = null; if (s.peeking) { s.peeking = false; onPeek(null); } }}
       onPointerCancel={e => { const s = st.current; s.pts.delete(e.pointerId); clearTimeout(s.press); s.finger = null; if (s.peeking) { s.peeking = false; onPeek(null); } }}
-      onDoubleClick={() => { const s = st.current; s.zoomT = s.zoomT > 1.5 ? 1 : 2.6; props.current.onZoom?.(s.zoomT); }}
-      onWheel={e => { const s = st.current; if (!e.ctrlKey) { const l = local(e); if (Math.abs(e.deltaX) + Math.abs(e.deltaY) > 12 && s.meteors.length < 4) s.meteors.push({ x: l.x, y: l.y, vx: -e.deltaX * 8 || 1, vy: -e.deltaY * 8, life: 1 }); return; } s.zoomT = Math.max(1, Math.min(3.5, s.zoomT * (e.deltaY > 0 ? 0.9 : 1.1))); props.current.onZoom?.(s.zoomT); }}
+      onDoubleClick={() => { const s = st.current; s.zoomT = s.zoomT > 1.5 ? 1 : 2.6; props.current.onZoom?.(s.zoomT, [-s.yaw / D, s.pitch / D]); }}
+      onWheel={e => { const s = st.current; if (!e.ctrlKey) { const l = local(e); if (Math.abs(e.deltaX) + Math.abs(e.deltaY) > 12 && s.meteors.length < 4) s.meteors.push({ x: l.x, y: l.y, vx: -e.deltaX * 8 || 1, vy: -e.deltaY * 8, life: 1 }); return; } s.zoomT = Math.max(1, Math.min(3.5, s.zoomT * (e.deltaY > 0 ? 0.9 : 1.1))); props.current.onZoom?.(s.zoomT, [-s.yaw / D, s.pitch / D]); }}
     />
   );
 }

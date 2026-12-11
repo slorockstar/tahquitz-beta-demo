@@ -17,7 +17,7 @@ const loadMaps = () => loader ??= new Promise((res, rej) => {
   document.head.appendChild(s);
 });
 
-export default function StreetMap({ center, onExit }: { center: { lat: number; lng: number }; onExit: () => void }) {
+export default function StreetMap({ center, plane, onExit }: { center: { lat: number; lng: number }; plane?: { lat: number; lng: number }; onExit: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const pano = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
@@ -29,9 +29,9 @@ export default function StreetMap({ center, onExit }: { center: { lat: number; l
     let off = false;
     loadMaps().then(gm => {
       if (off || !box.current) return;
-      const m = new gm.Map(box.current, { center, zoom: 5, mapTypeId: 'hybrid', disableDefaultUI: true, gestureHandling: 'greedy', backgroundColor: '#05164D', tilt: 45, heading: 0 });
+      const m = new gm.Map(box.current, { center, zoom: 6, mapTypeId: 'hybrid', disableDefaultUI: true, gestureHandling: 'greedy', backgroundColor: '#05164D', tilt: 45, heading: 0 });
       map.current = m;
-      new gm.Marker({ position: center, map: m, icon: { path: gm.SymbolPath.CIRCLE, scale: 7, fillColor: '#ffad00', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } });
+      new gm.Marker({ position: plane ?? center, map: m, icon: { path: gm.SymbolPath.CIRCLE, scale: 7, fillColor: '#ffad00', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 } });
       m.addListener('tilesloaded', () => setShown(true));
       // zoom back out far enough → return to the globe
       m.addListener('zoom_changed', () => { if (m.getZoom() < 3) onExit(); });

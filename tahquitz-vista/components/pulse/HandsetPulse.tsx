@@ -33,7 +33,7 @@ export default function HandsetPulse() {
   const [touch, setTouch] = useState(false);
   useEffect(() => { setTouch(matchMedia('(pointer: coarse)').matches); }, []);
   const [wins, setWins] = useState(0);
-  const [streetMap, setStreetMap] = useState(false); const [globeKey, setGlobeKey] = useState(0); // pinch the globe all the way in → real map
+  const [streetMap, setStreetMap] = useState(false); const [mapAt, setMapAt] = useState(PLANE); const [globeKey, setGlobeKey] = useState(0); // pinch the globe all the way in → real map
   // iOS only delivers gyroscope / motion after the user grants it from a tap
   const asked = useRef(false);
   const [motionOk, setMotionOk] = useState(false);
@@ -99,7 +99,7 @@ export default function HandsetPulse() {
               <b>{screen === 'Play' && wins ? `${wins} solved · ${Math.max(1, Math.min(6, Math.ceil(HOURS_LEFT)))} rings` : val != null ? `${Math.round(val * 100)}%` : WORD[screen]}</b>
             </div>
             {screen === 'Journey'
-              ? <div className={p.field}><Globe sun onSun={(x, y, z) => { const a = auraRef.current; if (!a) return; a.style.setProperty('--sx', x.toFixed(3)); a.style.setProperty('--sy', y.toFixed(3)); a.style.setProperty('--sz', ((z + 1) / 2).toFixed(3)); }} progress={PROGRESS} tilt={tilt} moments={MOMENTS} key={globeKey} onZoom={z => { if (z >= 3.4) setStreetMap(true); }} onPeek={() => {}} /></div>
+              ? <div className={p.field}><Globe sun onSun={(x, y, z) => { const a = auraRef.current; if (!a) return; a.style.setProperty('--sx', x.toFixed(3)); a.style.setProperty('--sy', y.toFixed(3)); a.style.setProperty('--sz', ((z + 1) / 2).toFixed(3)); }} progress={PROGRESS} tilt={tilt} moments={MOMENTS} key={globeKey} onZoom={(z, c) => { if (z >= 3.4) { if (c) setMapAt({ lng: c[0], lat: c[1] }); setStreetMap(true); } }} onPeek={() => {}} /></div>
               : screen === 'Play'
               ? <div className={p.field}><Maze tilt={tilt} hoursLeft={HOURS_LEFT} onWin={setWins} />
                   {touch && !motionOk && <button id="enable-tilt" className={p.tiltBtn} onClick={e => { e.stopPropagation(); asked.current = false; askMotion(); }}>Tap to roll with tilt</button>}</div>
@@ -108,7 +108,7 @@ export default function HandsetPulse() {
 
           <ThumbNav items={SCREENS} current={screen} onGo={go} onOpen={setMenu} />
 
-          {streetMap && screen === 'Journey' && <StreetMap center={PLANE} onExit={() => { setStreetMap(false); setGlobeKey(k => k + 1); }} />}
+          {streetMap && screen === 'Journey' && <StreetMap center={mapAt} plane={PLANE} onExit={() => { setStreetMap(false); setGlobeKey(k => k + 1); }} />}
 
           {wave && (
             <div className={s.wave} key={wave.key} style={{ ['--wc' as any]: wave.color }}>
