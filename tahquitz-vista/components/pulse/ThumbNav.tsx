@@ -16,8 +16,12 @@ const ICON: Record<string, React.ReactNode> = {
 };
 const LABEL: Record<string, string> = { Journey: 'Flight', Music: 'Music', Movies: 'Movies', Light: 'Light', Seat: 'Seat' };
 
-export default function ThumbNav<T extends string>({ items, current, onGo }: { items: T[]; current: T; onGo: (t: T, x?: number, y?: number) => void }) {
-  const [open, setOpen] = useState(false);
+// bokeh motes that float between the receding room and the menu, for depth
+const MOTES = Array.from({ length: 22 }, (_, i) => ({ x: (i * 47) % 100, y: 8 + ((i * 71) % 70), r: 3 + ((i * 13) % 5) * (i % 4 === 0 ? 7 : 2), b: i % 4 === 0 ? 6 : (i % 3), d: (i % 7) * 0.09, z: (i % 5) / 4 }));
+
+export default function ThumbNav<T extends string>({ items, current, onGo, onOpen }: { items: T[]; current: T; onGo: (t: T, x?: number, y?: number) => void; onOpen?: (o: boolean) => void }) {
+  const [open, setOpenRaw] = useState(false);
+  const setOpen = (o: boolean) => { setOpenRaw(o); onOpen?.(o); };
   const [hot, setHot] = useState<number | null>(null);
   const [left, setLeft] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -38,10 +42,11 @@ export default function ThumbNav<T extends string>({ items, current, onGo }: { i
   return (
     <div ref={root} className={`${s.nav} ${left ? s.left : ''} ${open ? s.open : ''}`} onPointerDown={e => e.stopPropagation()}>
       {open && <div className={s.scrim} onClick={() => { setOpen(false); setHot(null); }} />}
+      <div className={s.motes} aria-hidden>{MOTES.map((m, i) => <i key={i} style={{ left: `${m.x}%`, top: `${m.y}%`, width: m.r, height: m.r, filter: `blur(${m.b}px)`, transitionDelay: `${m.d}s`, ['--z' as any]: m.z }} />)}</div>
       <div className={s.arcTrack} /><span className={s.ripple} /><span className={`${s.ripple} ${s.ripple2}`} />
       {items.map((t, i) => { const p = pos(i); return (
         <button key={t} id={`nav-${t.toLowerCase()}`} className={`${s.item} ${current === t ? s.on : ''} ${hot === i ? s.hot : ''}`}
-          style={{ ['--x' as any]: `${p.x}px`, ['--y' as any]: `${p.y}px`, ['--d' as any]: `${i * 0.35}s`, transitionDelay: open ? `${i * 35}ms` : `${(items.length - i) * 20}ms` }}
+          style={{ ['--x' as any]: `${p.x}px`, ['--y' as any]: `${p.y}px`, ['--d' as any]: `${[0, 1.7, 0.6, 2.9, 1.1][i % 5]}s`, ['--dur' as any]: `${[4.2, 5.6, 4.9, 6.3, 5.1][i % 5]}s`, transitionDelay: open ? `${i * 35}ms` : `${(items.length - i) * 20}ms` }}
           onClick={e => { setOpen(false); setHot(null); onGo(t, e.clientX, e.clientY); }} aria-label={LABEL[t] ?? t}>
           <svg viewBox="0 0 24 24">{ICON[t]}</svg><span>{LABEL[t] ?? t}</span>
         </button>); })}

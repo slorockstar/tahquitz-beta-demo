@@ -32,15 +32,20 @@
 .flip { position: absolute; left: calc(var(--ox) - 14px); top: calc(var(--oy) - 170px); width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,255,255,.4); background: rgba(3,14,51,.6); color: #fff; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .3s .2s; cursor: pointer; }
 .open .flip { opacity: .8; pointer-events: auto; }
 
-/* living motion: the orb keeps sending out rings; open rooms bob and ripple like the globe's dots */
-.ripple { position: absolute; left: calc(var(--ox) - 32px); top: calc(var(--oy) - 32px); width: 64px; height: 64px; border-radius: 50%; border: 1.5px solid rgba(34,195,207,.55); pointer-events: none; animation: ring 2.8s cubic-bezier(.2,.6,.3,1) infinite; }
-.ripple2 { animation-delay: 1.4s; }
-@keyframes ring { from { transform: scale(1); opacity: .9; } to { transform: scale(2.6); opacity: 0; } }
-.open .ripple { animation-duration: 1.6s; border-color: rgba(34,195,207,.35); }
-.item::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 1px solid rgba(34,195,207,.5); opacity: 0; }
-.open .item { animation: bob 3.2s ease-in-out var(--d) infinite; }
-.open .item::before { animation: ring 2.4s cubic-bezier(.2,.6,.3,1) var(--d) infinite; }
-@keyframes bob { 50% { translate: 0 -4px; } }
-.open .item svg { animation: breathe 2.6s ease-in-out var(--d) infinite; }
-@keyframes breathe { 50% { transform: scale(1.1); } }
-.on::before { border-color: rgba(255,255,255,.6); }
+/* calmer life: orb breathes slowly; one ripple only when the fan opens; rooms drift at their own pace */
+.orb { animation: orbBreath 7.5s ease-in-out infinite; }
+.ripple { position: absolute; left: calc(var(--ox) - 32px); top: calc(var(--oy) - 32px); width: 64px; height: 64px; border-radius: 50%; border: 1.5px solid rgba(34,195,207,.5); pointer-events: none; opacity: 0; }
+.open .ripple { animation: ring 1.1s cubic-bezier(.2,.6,.3,1) 1 both; }
+.open .ripple2 { animation-delay: .18s; }
+@keyframes ring { from { transform: scale(1); opacity: .8; } to { transform: scale(3); opacity: 0; } }
+.open .item { animation: bob var(--dur) ease-in-out var(--d) infinite; }
+@keyframes bob { 0%, 100% { translate: 0 0; } 40% { translate: 1px -3px; } 70% { translate: -1px -1px; } }
+.item::before { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 1px solid rgba(34,195,207,.45); opacity: 0; }
+.open .item::before { animation: ring .9s cubic-bezier(.2,.6,.3,1) calc(var(--d) * .1) 1 both; }
+
+/* depth motes: tiny circles and soft spheres float up between the room and the menu */
+.motes { position: absolute; inset: 0; pointer-events: none; }
+.motes i { position: absolute; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.9), rgba(127,178,245,.5) 50%, rgba(34,195,207,.15)); opacity: 0;
+  transform: translateY(40px) scale(.4); transition: opacity .6s, transform 1.1s cubic-bezier(.2,1.2,.3,1); }
+.open .motes i { opacity: calc(.35 + var(--z) * .5); transform: translateY(calc(var(--z) * -24px)) scale(1); animation: mote 9s ease-in-out infinite alternate; }
+@keyframes mote { to { translate: calc(var(--z) * 14px - 7px) calc(var(--z) * -18px); } }

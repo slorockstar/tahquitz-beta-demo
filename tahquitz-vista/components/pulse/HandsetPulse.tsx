@@ -22,6 +22,7 @@ export default function HandsetPulse() {
   const [wave, setWave] = useState<{ x: number; y: number; color: string; key: number } | null>(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [val, setVal] = useState<number | null>(null);
+  const [menu, setMenu] = useState(false); // menu open → the room recedes into the background
   const [full, setFull] = useState(false); // phone mode: drop the device frame and fill the real screen
   const toggleFull = async () => {
     const on = !full; setFull(on); buzz(12);
@@ -64,7 +65,7 @@ export default function HandsetPulse() {
             <svg viewBox="0 0 24 24">{full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg>
           </button>
 
-          <div className={p.room} key={screen}>
+          <div className={`${p.depthWrap} ${menu ? p.recede : ''}`}><div className={p.room} key={screen}>
             <div className={p.word}>
               <span>{screen === 'Journey' ? 'New York' : screen}</span>
               <b>{val != null ? `${Math.round(val * 100)}%` : WORD[screen]}</b>
@@ -72,9 +73,9 @@ export default function HandsetPulse() {
             {screen === 'Journey'
               ? <div className={p.field}><Globe progress={0.42} tilt={tilt} moments={MOMENTS} onZoom={() => {}} onPeek={() => {}} /></div>
               : <div className={p.field}><DotField mode={MODE[screen]} tilt={tilt} onValue={setVal} /></div>}
-          </div>
+          </div></div>
 
-          <ThumbNav items={SCREENS} current={screen} onGo={go} />
+          <ThumbNav items={SCREENS} current={screen} onGo={go} onOpen={setMenu} />
 
           {wave && (
             <div className={s.wave} key={wave.key} style={{ ['--wc' as any]: wave.color }}>
