@@ -9,7 +9,7 @@ import { useEffect, useRef } from 'react';
 
 export type DotMode = 'music' | 'movies' | 'light' | 'seat';
 type P = { x: number; y: number; vx: number; vy: number; tx: number; ty: number; s: number; ph: number; k: number };
-const buzz = (ms = 6) => { try { navigator.vibrate?.(ms); } catch {} };
+const buzz = (ms: number | number[] = 6) => { try { navigator.vibrate?.(ms); } catch {} };
 const N = 900;
 
 export default function DotField({ mode, tilt, onValue }: { mode: DotMode; tilt: { x: number; y: number }; onValue?: (v: number) => void }) {
@@ -71,7 +71,9 @@ export default function DotField({ mode, tilt, onValue }: { mode: DotMode; tilt:
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
       const ox = S.tilt.y * 0.4, oy = S.tilt.x * 0.4;
       for (let i = 0; i < N; i++) {
-        const p = ps[i]; const [tx, ty] = target(p, i, t);
+        const p = ps[i]; const [tx0, ty0] = target(p, i, t);
+        // gravity: deeper (bigger) dots sag further toward where the phone tips, so the field has weight and depth
+        const tx = tx0 + S.tilt.y * 0.5 * p.s, ty = ty0 + S.tilt.x * 0.5 * p.s;
         const wob = Math.sin(t * 1.3 + p.ph) * 1.4;
         let ax = (tx + wob - p.x) * 0.06, ay = (ty + Math.cos(t * 1.1 + p.ph) * 1.4 - p.y) * 0.06;
         if (S.finger) { const dx = p.x - S.finger.x, dy = p.y - S.finger.y, d2 = dx * dx + dy * dy; if (d2 < 6400) { const f = (1 - d2 / 6400) * 2.2; ax += dx / Math.sqrt(d2 + 1) * f; ay += dy / Math.sqrt(d2 + 1) * f; } }
@@ -81,8 +83,11 @@ export default function DotField({ mode, tilt, onValue }: { mode: DotMode; tilt:
       }
       raf = requestAnimationFrame(loop);
     };
+    // shake: every dot is flung loose, then springs home
+    const shake = () => { ps.forEach(p => { p.vx += (Math.random() - 0.5) * 40; p.vy += (Math.random() - 0.5) * 40; }); buzz([15, 25, 15]); };
+    window.addEventListener('pulse-shake', shake);
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener('pulse-shake', shake); };
   }, [mode]);
 
   const drag = useRef<{ x: number; y: number; v: number; h: number; moved: boolean } | null>(null);

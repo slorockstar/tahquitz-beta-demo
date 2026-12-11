@@ -14,8 +14,9 @@ const ICON: Record<string, React.ReactNode> = {
   Movies: <><circle cx="12" cy="12" r="8" /><path d="M10.5 9v6l5-3z" /></>,
   Light: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>,
   Seat: <><path d="M7 4l2 10h8M9 14l-1 6M17 14v6M6 20h13" /></>,
+  Play: <><circle cx="12" cy="12" r="8" /><path d="M12 7a5 5 0 1 1-4.6 3" /><circle cx="12" cy="12" r="1.6" /></>,
 };
-const LABEL: Record<string, string> = { Journey: 'Flight', Music: 'Music', Movies: 'Movies', Light: 'Light', Seat: 'Seat' };
+const LABEL: Record<string, string> = { Journey: 'Flight', Music: 'Music', Movies: 'Movies', Light: 'Light', Seat: 'Seat', Play: 'Play' };
 
 // bokeh motes that float between the receding room and the menu, for depth
 const MOTES = Array.from({ length: 22 }, (_, i) => ({ x: (i * 47) % 100, y: 8 + ((i * 71) % 70), r: 3 + ((i * 13) % 5) * (i % 4 === 0 ? 7 : 2), b: i % 4 === 0 ? 6 : (i % 3), d: (i % 7) * 0.09, z: (i % 5) / 4 }));

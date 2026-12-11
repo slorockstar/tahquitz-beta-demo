@@ -7,11 +7,13 @@ import p from './pulse.module.css';
 import ThumbNav from './ThumbNav';
 import Globe from '@/components/basic/StarSphere';
 import DotField, { type DotMode } from './DotField';
+import Maze from './Maze';
 
-type Screen = 'Journey' | 'Music' | 'Movies' | 'Light' | 'Seat';
-const SCREENS: Screen[] = ['Journey', 'Music', 'Movies', 'Light', 'Seat'];
-const MODE: Record<Exclude<Screen, 'Journey'>, DotMode> = { Music: 'music', Movies: 'movies', Light: 'light', Seat: 'seat' };
-const WORD: Record<Screen, string> = { Journey: '6h 02m', Music: 'tap to play', Movies: 'tap to play · pause', Light: 'drag', Seat: 'drag to recline' };
+type Screen = 'Journey' | 'Music' | 'Movies' | 'Light' | 'Seat' | 'Play';
+const SCREENS: Screen[] = ['Journey', 'Music', 'Movies', 'Light', 'Seat', 'Play'];
+const MODE: Record<Exclude<Screen, 'Journey' | 'Play'>, DotMode> = { Music: 'music', Movies: 'movies', Light: 'light', Seat: 'seat' };
+const PROGRESS = 0.42, FLIGHT_H = 6 + 2 / 60, HOURS_LEFT = FLIGHT_H * (1 - PROGRESS);
+const WORD: Record<Screen, string> = { Journey: '6h 02m', Music: 'tap to play', Movies: 'tap to play · pause', Light: 'drag', Seat: 'drag to recline', Play: 'tilt to roll · shake for new' };
 const WAVE = ['#05164D', '#00AFCB', '#0a2a6e'];
 const MOMENTS = [{ t: 0.16, label: 'Dinner', icon: '◐', detail: [] }, { t: 0.44, label: 'Movie', icon: '▶', detail: [] }, { t: 0.62, label: 'Rest', icon: '☾', detail: [] }, { t: 0.86, label: 'Breakfast', icon: '◑', detail: [] }];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -27,6 +29,15 @@ export default function HandsetPulse() {
   // on touch phones the whole device must stay flat: iOS Safari mis-targets taps inside a constantly re-tilting 3D transform
   const [touch, setTouch] = useState(false);
   useEffect(() => { setTouch(matchMedia('(pointer: coarse)').matches); }, []);
+  const [wins, setWins] = useState(0);
+  // iOS only delivers gyroscope / motion after the user grants it from a tap
+  const asked = useRef(false);
+  const askMotion = () => {
+    if (asked.current) return; asked.current = true;
+    const DO = (window as any).DeviceOrientationEvent, DM = (window as any).DeviceMotionEvent;
+    try { DO?.requestPermission?.().catch(() => {}); } catch {}
+    try { DM?.requestPermission?.().catch(() => {}); } catch {}
+  };
   const toggleFull = async () => {
     const on = !full; setFull(on); buzz(12);
     try { if (on) await (document.documentElement.requestFullscreen?.({ navigationUI: 'hide' } as any)); else if (document.fullscreenElement) await document.exitFullscreen(); } catch {}
@@ -51,7 +62,11 @@ export default function HandsetPulse() {
     const onOri = (e: DeviceOrientationEvent) => { const raw = { x: e.beta ?? 0, y: e.gamma ?? 0 }; if (!base.current) base.current = raw; setTilt({ x: clamp(raw.x - base.current.x, -40, 40), y: clamp(raw.y - base.current.y, -60, 60) }); };
     const onMouse = (e: MouseEvent) => setTilt({ x: (e.clientY / window.innerHeight - 0.5) * 30, y: (e.clientX / window.innerWidth - 0.5) * 60 });
     window.addEventListener('deviceorientation', onOri); window.addEventListener('mousemove', onMouse);
-    return () => { window.removeEventListener('deviceorientation', onOri); window.removeEventListener('mousemove', onMouse); };
+    // shake: a hard jolt tells every room to scatter (and the maze to deal a new puzzle)
+    let lastShake = 0;
+    const onMotion = (e: DeviceMotionEvent) => { const a = e.acceleration ?? e.accelerationIncludingGravity; if (!a) return; const m = Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0) - (e.acceleration ? 0 : 9.8); const now = Date.now(); if (m > 14 && now - lastShake > 900) { lastShake = now; window.dispatchEvent(new Event('pulse-shake')); } };
+    window.addEventListener('devicemotion', onMotion);
+    return () => { window.removeEventListener('deviceorientation', onOri); window.removeEventListener('mousemove', onMouse); window.removeEventListener('devicemotion', onMotion); };
   }, []);
 
   return (
@@ -63,6 +78,7 @@ export default function HandsetPulse() {
       <div className={`${s.device} ${full ? p.fullDevice : ''}`} style={{ transform: full || touch ? 'none' : `perspective(1400px) rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.15}deg)` }}>
         <div ref={screenRef} className={`${s.screen} ${p.ink}`}
           onPointerMoveCapture={e => { const r = screenRef.current!.getBoundingClientRect(); auraRef.current?.style.setProperty('--fx', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3)); auraRef.current?.style.setProperty('--fy', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3)); }}
+          onPointerDownCapture={askMotion}
           onPointerDown={e => { swipe.current = { x: e.clientX, y: e.clientY }; }}
           onPointerUp={e => { const d = swipe.current; swipe.current = null; if (!d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - d.y)) step(dx < 0 ? 1 : -1, e.clientX, e.clientY); }}>
           <div ref={auraRef} className={p.aura} style={{ ['--tx' as any]: tilt.y / 60, ['--ty' as any]: tilt.x / 40 }} aria-hidden><i /><i /><i /><i /></div>
@@ -73,10 +89,12 @@ export default function HandsetPulse() {
           <div className={`${p.depthWrap} ${menu ? p.recede : ''}`}><div className={p.room} key={screen}>
             <div className={p.word}>
               <span>{screen === 'Journey' ? 'New York' : screen}</span>
-              <b>{val != null ? `${Math.round(val * 100)}%` : WORD[screen]}</b>
+              <b>{screen === 'Play' && wins ? `${wins} solved · ${Math.max(1, Math.min(6, Math.ceil(HOURS_LEFT)))} rings` : val != null ? `${Math.round(val * 100)}%` : WORD[screen]}</b>
             </div>
             {screen === 'Journey'
-              ? <div className={p.field}><Globe sun progress={0.42} tilt={tilt} moments={MOMENTS} onZoom={() => {}} onPeek={() => {}} /></div>
+              ? <div className={p.field}><Globe sun progress={PROGRESS} tilt={tilt} moments={MOMENTS} onZoom={() => {}} onPeek={() => {}} /></div>
+              : screen === 'Play'
+              ? <div className={p.field}><Maze tilt={tilt} hoursLeft={HOURS_LEFT} onWin={setWins} /></div>
               : <div className={p.field}><DotField mode={MODE[screen]} tilt={tilt} onValue={setVal} /></div>}
           </div></div>
 
