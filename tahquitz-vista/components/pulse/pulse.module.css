@@ -52,3 +52,10 @@
 .field { position: relative; }
 .tiltBtn { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); border: 0; border-radius: 999px; padding: 12px 20px; font: 600 13px 'Helvetica Neue', Helvetica, Arial, sans-serif;
   background: #00AFCB; color: #05164D; box-shadow: 0 10px 24px -8px rgba(0,175,203,.7); touch-action: manipulation; z-index: 5; }
+/* night: a deep black shade in the background on the globe's dark side, turning with it */
+.aura { --sx: 0; --sy: 0; --sz: .5; }
+.night { position: absolute; left: 50%; top: 45%; width: 900px; height: 900px; margin: -450px 0 0 -450px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(0,2,10,.92) 0%, rgba(0,3,14,.7) 30%, rgba(1,6,25,.3) 55%, transparent 72%);
+  transform: translate(calc(var(--sx) * -230px), calc(var(--sy) * -260px)); opacity: calc(.55 + (1 - var(--sz)) * .45);
+  transition: transform .8s cubic-bezier(.16,1,.3,1), opacity .8s; }
+.sunGlow { --sx: inherit; --sy: inherit; --sz: inherit; }

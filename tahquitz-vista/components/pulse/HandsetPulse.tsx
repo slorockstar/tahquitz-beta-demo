@@ -84,7 +84,7 @@ export default function HandsetPulse() {
           onClickCapture={askMotion} onTouchEndCapture={askMotion}
           onPointerDown={e => { swipe.current = { x: e.clientX, y: e.clientY }; }}
           onPointerUp={e => { const d = swipe.current; swipe.current = null; if (!d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - d.y)) step(dx < 0 ? 1 : -1, e.clientX, e.clientY); }}>
-          <div ref={auraRef} className={p.aura} style={{ ['--tx' as any]: tilt.y / 60, ['--ty' as any]: tilt.x / 40 }} aria-hidden><i /><i /><i /><i /><b className={p.sunGlow} /></div>
+          <div ref={auraRef} className={p.aura} style={{ ['--tx' as any]: tilt.y / 60, ['--ty' as any]: tilt.x / 40 }} aria-hidden><i /><i /><i /><i /><b className={p.night} /><b className={p.sunGlow} /></div>
           <button id="fullscreen-toggle" className={p.fullBtn} onPointerDown={e => e.stopPropagation()} onClick={toggleFull} aria-label={full ? 'Exit full screen' : 'Full screen'}>
             <svg viewBox="0 0 24 24">{full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg>
           </button>

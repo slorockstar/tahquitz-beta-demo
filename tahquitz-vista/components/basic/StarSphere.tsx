@@ -145,7 +145,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, su
         const L = s.land[i] ? 1 + settle * 0.55 : 1 - settle * 0.45;
         const twinkle = s.land[i] ? 1 : 0.7 + 0.3 * Math.sin(time * 2 + s.tw[i]);
         const r = (0.5 + depth * 1.3) * (1 + wave * 0.32) * L * unit;
-        const lit = SUN ? 0.42 + 0.58 * Math.min(1, Math.max(0, (s.P[i * 3] * SUN[0] + s.P[i * 3 + 1] * SUN[1] + s.P[i * 3 + 2] * SUN[2] + 0.12) / 0.3)) : 1;
+        const lit = 1; // globe stays all white; night lives in the background (Pulse)
         ctx.globalAlpha = Math.min(1, (0.18 + depth * 0.75) * (0.75 + wave * 0.25) * L * twinkle) * k * starA * lit;
         ctx.fillStyle = '#eaf0ff';
         ctx.beginPath(); ctx.arc(px + s.ox[i], py + s.oy[i], Math.max(0.35, r), 0, 7); ctx.fill();
@@ -157,7 +157,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, su
         const [sx, sy, sz] = rot(SUN[0], SUN[1], SUN[2]); const m = Math.hypot(sx, sy) || 1e-4, ux = sx / m, uy = -sy / m; props.current.onSun?.(ux * m, uy * m, sz);
         const sg = ctx.createLinearGradient(cx - ux * R, cy - uy * R, cx + ux * R, cy + uy * R);
         for (let j = 0; j <= 10; j++) { const u = -1 + j / 5; const d = u * m + Math.sqrt(Math.max(0, 1 - u * u)) * sz; const night = 1 - Math.min(1, Math.max(0, (d + 0.12) / 0.3)); sg.addColorStop(j / 10, `rgba(1,4,14,${(night * 0.78).toFixed(3)})`); }
-        if (sz > -0.6) { // warm glow on the sunlit limb
+        if (false) { // warm glow on the sunlit limb
           const lx = cx + ux * R * m * 0.9, ly = cy + uy * R * m * 0.9; const lg2 = ctx.createRadialGradient(lx, ly, 0, lx, ly, R * 0.9);
           lg2.addColorStop(0, `rgba(255,214,150,${(0.16 * (sz + 0.6)).toFixed(3)})`); lg2.addColorStop(1, 'rgba(255,214,150,0)');
           ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = lg2; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
