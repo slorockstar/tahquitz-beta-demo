@@ -13,6 +13,11 @@ export function middleware(req: NextRequest) {
     if (user === 'demo' && pwd === 'tahquitz2026') {
       return NextResponse.next();
     }
+    // Guest: Tina / pulse2026 — may only open the Pulse demo
+    if (user === 'Tina' && pwd === 'pulse2026') {
+      if (req.nextUrl.pathname === '/demo/pulse' || req.nextUrl.pathname.startsWith('/demo/pulse/')) return NextResponse.next();
+      return new NextResponse('Not available', { status: 403 });
+    }
   }
 
   // Request authentication
