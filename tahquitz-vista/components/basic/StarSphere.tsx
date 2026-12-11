@@ -25,12 +25,22 @@ const vec = ([lon, lat]: LL) => [Math.cos(lat * D) * Math.sin(lon * D), Math.sin
 type Props = {
   progress: number; tilt: { x: number; y: number }; moments: { t: number; label: string }[];
   onPeek: (i: number | null, x?: number, y?: number) => void; onZoom?: (z: number) => void;
+  sun?: boolean; // optional: light the globe from where the sun really is right now (night side falls into shadow)
 };
 
-export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: Props) {
+// subsolar point (lon, lat) for a date — declination from day of year, longitude from UTC time
+const subsolar = (d: Date): LL => {
+  const doy = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 864e5;
+  const lat = -23.44 * Math.cos((2 * Math.PI / 365) * (doy + 10));
+  const h = d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600;
+  let lon = -15 * (h - 12); if (lon < -180) lon += 360; if (lon > 180) lon -= 360;
+  return [lon, lat];
+};
+
+export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, sun = false }: Props) {
   const cv = useRef<HTMLCanvasElement>(null);
-  const props = useRef({ progress, tilt, moments, onZoom });
-  props.current = { progress, tilt, moments, onZoom };
+  const props = useRef({ progress, tilt, moments, onZoom, sun });
+  props.current = { progress, tilt, moments, onZoom, sun };
   const st = useRef({
     yaw: 0, pitch: 0, off: [0, 0], zoom: 1, zoomT: 1, idle: 0, t0: 0,
     finger: null as null | { x: number; y: number }, pts: new Map<number, { x: number; y: number }>(), d0: 0, z0: 1,
@@ -73,6 +83,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
       const cy_ = Math.cos(s.yaw), sy_ = Math.sin(s.yaw), cp = Math.cos(s.pitch), sp = Math.sin(s.pitch);
       const R = Math.min(W, H) * 0.42 * s.zoom, cx = W / 2, cy = H / 2;
       const rot = (x: number, y: number, z: number) => { const x1 = x * cy_ + z * sy_, z1 = -x * sy_ + z * cy_; return [x1, y * cp - z1 * sp, y * sp + z1 * cp]; };
+      const SUN = props.current.sun ? vec(subsolar(new Date())) : null; // world-space sun direction
 
       // soft halo
       const g = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.35);
@@ -133,11 +144,26 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom }: 
         const L = s.land[i] ? 1 + settle * 0.55 : 1 - settle * 0.45;
         const twinkle = s.land[i] ? 1 : 0.7 + 0.3 * Math.sin(time * 2 + s.tw[i]);
         const r = (0.5 + depth * 1.3) * (1 + wave * 0.32) * L * unit;
-        ctx.globalAlpha = Math.min(1, (0.18 + depth * 0.75) * (0.75 + wave * 0.25) * L * twinkle) * k * starA;
+        const lit = SUN ? 0.12 + 0.88 * Math.min(1, Math.max(0, (s.P[i * 3] * SUN[0] + s.P[i * 3 + 1] * SUN[1] + s.P[i * 3 + 2] * SUN[2] + 0.12) / 0.3)) : 1;
+        ctx.globalAlpha = Math.min(1, (0.18 + depth * 0.75) * (0.75 + wave * 0.25) * L * twinkle) * k * starA * lit;
         ctx.fillStyle = '#eaf0ff';
         ctx.beginPath(); ctx.arc(px + s.ox[i], py + s.oy[i], Math.max(0.35, r), 0, 7); ctx.fill();
       }
 
+      // real sunlight: a black gradient over the night half that turns with the globe
+      if (SUN) {
+        ctx.globalCompositeOperation = 'source-over';
+        const [sx, sy, sz] = rot(SUN[0], SUN[1], SUN[2]); const m = Math.hypot(sx, sy) || 1e-4, ux = sx / m, uy = -sy / m;
+        const sg = ctx.createLinearGradient(cx - ux * R, cy - uy * R, cx + ux * R, cy + uy * R);
+        for (let j = 0; j <= 10; j++) { const u = -1 + j / 5; const d = u * m + Math.sqrt(Math.max(0, 1 - u * u)) * sz; const night = 1 - Math.min(1, Math.max(0, (d + 0.12) / 0.3)); sg.addColorStop(j / 10, `rgba(1,4,14,${(night * 0.78).toFixed(3)})`); }
+        ctx.globalAlpha = 1; ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, cy, R * 1.01, 0, 7); ctx.fill();
+        if (sz > -0.6) { // warm glow on the sunlit limb
+          const lx = cx + ux * R * m * 0.9, ly = cy + uy * R * m * 0.9; const lg2 = ctx.createRadialGradient(lx, ly, 0, lx, ly, R * 0.9);
+          lg2.addColorStop(0, `rgba(255,214,150,${(0.16 * (sz + 0.6)).toFixed(3)})`); lg2.addColorStop(1, 'rgba(255,214,150,0)');
+          ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = lg2; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+        }
+        ctx.globalCompositeOperation = 'lighter';
+      }
       // shooting stars: now and then a star breaks free and streaks off
       if (time > s.nextM) {
         s.nextM = time + 1.6 + Math.random() * 2.8;

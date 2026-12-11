@@ -11,7 +11,7 @@ import DotField, { type DotMode } from './DotField';
 type Screen = 'Journey' | 'Music' | 'Movies' | 'Light' | 'Seat';
 const SCREENS: Screen[] = ['Journey', 'Music', 'Movies', 'Light', 'Seat'];
 const MODE: Record<Exclude<Screen, 'Journey'>, DotMode> = { Music: 'music', Movies: 'movies', Light: 'light', Seat: 'seat' };
-const WORD: Record<Screen, string> = { Journey: '6h 02m', Music: 'tap to play', Movies: 'tap for the next', Light: 'drag', Seat: 'drag to recline' };
+const WORD: Record<Screen, string> = { Journey: '6h 02m', Music: 'tap to play', Movies: 'tap to play · pause', Light: 'drag', Seat: 'drag to recline' };
 const WAVE = ['#05164D', '#00AFCB', '#0a2a6e'];
 const MOMENTS = [{ t: 0.16, label: 'Dinner', icon: '◐', detail: [] }, { t: 0.44, label: 'Movie', icon: '▶', detail: [] }, { t: 0.62, label: 'Rest', icon: '☾', detail: [] }, { t: 0.86, label: 'Breakfast', icon: '◑', detail: [] }];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -24,6 +24,9 @@ export default function HandsetPulse() {
   const [val, setVal] = useState<number | null>(null);
   const [menu, setMenu] = useState(false); // menu open → the room recedes into the background
   const [full, setFull] = useState(false); // phone mode: drop the device frame and fill the real screen
+  // on touch phones the whole device must stay flat: iOS Safari mis-targets taps inside a constantly re-tilting 3D transform
+  const [touch, setTouch] = useState(false);
+  useEffect(() => { setTouch(matchMedia('(pointer: coarse)').matches); }, []);
   const toggleFull = async () => {
     const on = !full; setFull(on); buzz(12);
     try { if (on) await (document.documentElement.requestFullscreen?.({ navigationUI: 'hide' } as any)); else if (document.fullscreenElement) await document.exitFullscreen(); } catch {}
@@ -57,7 +60,7 @@ export default function HandsetPulse() {
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
         <filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="14" result="b" /><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" /></filter>
       </svg>
-      <div className={`${s.device} ${full ? p.fullDevice : ''}`} style={{ transform: full ? 'none' : `perspective(1400px) rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.15}deg)` }}>
+      <div className={`${s.device} ${full ? p.fullDevice : ''}`} style={{ transform: full || touch ? 'none' : `perspective(1400px) rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.15}deg)` }}>
         <div ref={screenRef} className={`${s.screen} ${p.ink}`}
           onPointerMoveCapture={e => { const r = screenRef.current!.getBoundingClientRect(); auraRef.current?.style.setProperty('--fx', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3)); auraRef.current?.style.setProperty('--fy', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3)); }}
           onPointerDown={e => { swipe.current = { x: e.clientX, y: e.clientY }; }}
@@ -73,7 +76,7 @@ export default function HandsetPulse() {
               <b>{val != null ? `${Math.round(val * 100)}%` : WORD[screen]}</b>
             </div>
             {screen === 'Journey'
-              ? <div className={p.field}><Globe progress={0.42} tilt={tilt} moments={MOMENTS} onZoom={() => {}} onPeek={() => {}} /></div>
+              ? <div className={p.field}><Globe sun progress={0.42} tilt={tilt} moments={MOMENTS} onZoom={() => {}} onPeek={() => {}} /></div>
               : <div className={p.field}><DotField mode={MODE[screen]} tilt={tilt} onValue={setVal} /></div>}
           </div></div>
 

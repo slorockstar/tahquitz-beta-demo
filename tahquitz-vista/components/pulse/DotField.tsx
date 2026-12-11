@@ -14,7 +14,7 @@ const N = 900;
 
 export default function DotField({ mode, tilt, onValue }: { mode: DotMode; tilt: { x: number; y: number }; onValue?: (v: number) => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
-  const st = useRef({ v: mode === 'light' ? 0.6 : mode === 'seat' ? 0.3 : 0, h: 0.5, play: false, spin: 0, scratch: 0, burst: 0, pic: 0, finger: null as null | { x: number; y: number }, tilt });
+  const st = useRef({ v: mode === 'light' ? 0.6 : mode === 'seat' ? 0.3 : 0, h: 0.5, play: false, spin: 0, scratch: 0, burst: 0, pic: 0, frozen: 0, finger: null as null | { x: number; y: number }, tilt });
   st.current.tilt = tilt;
 
   useEffect(() => {
@@ -34,10 +34,11 @@ export default function DotField({ mode, tilt, onValue }: { mode: DotMode; tilt:
         return [cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.98];
       }
       if (mode === 'movies') {
-        const cols = 40, rows = Math.ceil(N / cols), col = i % cols, row = Math.floor(i / cols);
-        const w = W * 0.86, h = w * 0.56, x = cx - w / 2 + (col / (cols - 1)) * w, y = cy - h / 2 + (row / (rows - 1)) * h;
-        const b = S.burst; const ang = p.ph, d = b * (60 + p.s * 220);
-        return [x + Math.cos(ang) * d, y + Math.sin(ang) * d];
+        // a round "screen": a disc of dots; playing makes it swirl and ripple, paused it rests still
+        const rr = R * 1.05 * Math.sqrt(p.k), a = i * 2.399 + S.spin * 0.6;
+        const rip = S.play ? Math.sin(rr * 0.05 - t * 3) * 4 : 0;
+        const b = S.burst, d = b * (20 + p.s * 60);
+        return [cx + Math.cos(a) * (rr + rip + d), cy + Math.sin(a) * (rr + rip + d)];
       }
       if (mode === 'light') {
         const rr = R * (0.35 + S.v * 0.65) * Math.sqrt(p.k < 0.75 ? p.s : 1.2 + p.s * 0.8);
@@ -55,15 +56,18 @@ export default function DotField({ mode, tilt, onValue }: { mode: DotMode; tilt:
 
     const color = (p: P, t: number) => {
       const S = st.current;
-      if (mode === 'light') { const h = 30 + (1 - S.h) * 180; return `hsla(${h}, ${70 + S.v * 30}%, ${70 + S.v * 20}%, ${0.25 + S.v * 0.7})`; }
-      if (mode === 'movies') { const n = Math.sin(p.x * 0.03 + t * 0.6 + S.pic) * Math.cos(p.y * 0.04 - t * 0.4 + S.pic * 2); const l = 45 + n * 35; return `hsla(${215 + n * 40 + S.pic * 30}, 80%, ${l}%, ${0.5 + n * 0.4})`; }
+      if (mode === 'light') { // off = charcoal, on = Lufthansa yellow #ffad00 (warmth nudges it a little)
+        const v = S.v, hue = 40 + (S.h - 0.5) * 10, sat = v * 100, lig = 14 + v * 46 + (p.k > 0.75 ? 0 : v * 8);
+        return `hsla(${hue}, ${sat}%, ${lig}%, ${0.55 + v * 0.45})`; }
+      if (mode === 'movies') { const tt = S.play ? t : S.frozen; const n = Math.sin(p.x * 0.03 + tt * 0.6) * Math.cos(p.y * 0.04 - tt * 0.4); const l = (S.play ? 45 : 32) + n * (S.play ? 35 : 18); return `hsla(${215 + n * 40}, ${S.play ? 80 : 40}%, ${l}%, ${0.5 + n * 0.4})`; }
       if (mode === 'music') return S.play ? `hsla(${210 + p.k * 60 + Math.sin(t * 7.5) * 10}, 90%, 75%, .9)` : `hsla(215, 70%, 80%, .65)`;
       return `hsla(${210 + p.k * 30}, 80%, 78%, .85)`;
     };
 
     const loop = (now: number) => {
       const t = (now - t0) / 1000, S = st.current;
-      S.spin += (S.play ? 0.018 : 0.002) + S.scratch; S.scratch *= 0.9; S.burst *= 0.93;
+      if (S.play) S.frozen = t;
+      S.spin += (S.play ? 0.018 : mode === 'movies' ? 0 : 0.002) + S.scratch; S.scratch *= 0.9; S.burst *= 0.93;
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
       const ox = S.tilt.y * 0.4, oy = S.tilt.x * 0.4;
       for (let i = 0; i < N; i++) {
@@ -93,7 +97,7 @@ export default function DotField({ mode, tilt, onValue }: { mode: DotMode; tilt:
         if (mode === 'light' || mode === 'seat') { const nv = Math.max(0, Math.min(1, d.v - dy / (mode === 'seat' ? -260 : 260))); if (Math.round(nv * 20) !== Math.round(S.v * 20)) buzz(3); S.v = nv; onValue?.(nv); }
         if (mode === 'light') S.h = Math.max(0, Math.min(1, d.h + dx / 260));
       }}
-      onPointerUp={() => { const S = st.current, d = drag.current; S.finger = null; drag.current = null; if (d && !d.moved) { if (mode === 'music') { S.play = !S.play; buzz(14); } if (mode === 'movies') { S.burst = 1; S.pic += 1; buzz(14); } } }}
+      onPointerUp={() => { const S = st.current, d = drag.current; S.finger = null; drag.current = null; if (d && !d.moved) { if (mode === 'music') { S.play = !S.play; buzz(14); } if (mode === 'movies') { S.play = !S.play; S.burst = 0.5; buzz(14); } } }}
       onPointerCancel={() => { st.current.finger = null; drag.current = null; }} />
   );
 }

@@ -53,3 +53,11 @@
 .item { box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 12px 28px -8px rgba(0,0,0,.55); }
 .item span { color: #fff; text-shadow: 0 1px 6px rgba(5,22,77,.6); }
 .hot span { color: #fff; }
+
+/* iOS Safari: fast, reliable taps; the menu layer sits above the 3D-receded room */
+.nav { transform: translateZ(0); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.item, .flip, .scrim { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.open .item { z-index: 2; }
+.orb { z-index: 3; -webkit-tap-highlight-color: transparent; transition: transform .4s cubic-bezier(.3,1.8,.5,1); }
+/* hard-press: the orb lifts and follows the finger */
+.lift .orb { transform: scale(1.25); animation: none; transition: none; box-shadow: 0 24px 40px -10px rgba(0,0,0,.55), 0 0 0 10px rgba(0,175,203,.25); }
