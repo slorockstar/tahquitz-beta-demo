@@ -25,7 +25,7 @@ export default function ThumbNav<T extends string>({ items, current, onGo, onOpe
   const [hot, setHot] = useState<number | null>(null);
   const [left, setLeft] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const press = useRef<{ x: number; y: number; moved: boolean; was: boolean } | null>(null);
   useEffect(() => { setLeft(localStorage.getItem('pulseHand') === 'left'); }, []);
 
   // positions on a quarter arc around the corner orb (degrees from straight up, sweeping toward the screen centre)
@@ -47,14 +47,14 @@ export default function ThumbNav<T extends string>({ items, current, onGo, onOpe
       {items.map((t, i) => { const p = pos(i); return (
         <button key={t} id={`nav-${t.toLowerCase()}`} className={`${s.item} ${current === t ? s.on : ''} ${hot === i ? s.hot : ''}`}
           style={{ ['--x' as any]: `${p.x}px`, ['--y' as any]: `${p.y}px`, ['--d' as any]: `${[0, 1.7, 0.6, 2.9, 1.1][i % 5]}s`, ['--dur' as any]: `${[4.2, 5.6, 4.9, 6.3, 5.1][i % 5]}s`, transitionDelay: open ? `${i * 35}ms` : `${(items.length - i) * 20}ms` }}
-          onClick={e => { setOpen(false); setHot(null); onGo(t, e.clientX, e.clientY); }} aria-label={LABEL[t] ?? t}>
+          onPointerDown={e => e.stopPropagation()} onPointerUp={e => { e.stopPropagation(); setOpen(false); setHot(null); onGo(t, e.clientX, e.clientY); }} aria-label={LABEL[t] ?? t}>
           <svg viewBox="0 0 24 24">{ICON[t]}</svg><span>{LABEL[t] ?? t}</span>
         </button>); })}
       <button className={s.flip} onClick={() => { const v = !left; setLeft(v); localStorage.setItem('pulseHand', v ? 'left' : 'right'); buzz(); }} aria-label="Switch hand">⇄</button>
       <button id="nav-orb" className={s.orb} aria-expanded={open} aria-label="Rooms"
-        onPointerDown={e => { (e.currentTarget as Element).setPointerCapture?.(e.pointerId); press.current = { x: e.clientX, y: e.clientY, moved: false }; setOpen(true); buzz(10); }}
+        onPointerDown={e => { (e.currentTarget as Element).setPointerCapture?.(e.pointerId); press.current = { x: e.clientX, y: e.clientY, moved: false, was: open }; if (!open) setOpen(true); buzz(10); }}
         onPointerMove={e => { const p = press.current; if (!p) return; if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 14) p.moved = true; if (p.moved) { const n = nearest(e.clientX, e.clientY); if (n !== hot) { setHot(n); if (n != null) buzz(4); } } }}
-        onPointerUp={e => { const p = press.current; press.current = null; if (p?.moved) { if (hot != null) onGo(items[hot], e.clientX, e.clientY); setOpen(false); setHot(null); } }}>
+        onPointerUp={e => { const p = press.current; press.current = null; if (p?.moved) { if (hot != null) onGo(items[hot], e.clientX, e.clientY); setOpen(false); setHot(null); } else if (p?.was) { setOpen(false); setHot(null); } }}>
         <span className={s.orbIcon}><svg viewBox="0 0 24 24">{ICON[current]}</svg></span>
       </button>
     </div>

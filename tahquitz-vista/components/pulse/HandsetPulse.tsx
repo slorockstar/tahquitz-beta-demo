@@ -12,7 +12,7 @@ type Screen = 'Journey' | 'Music' | 'Movies' | 'Light' | 'Seat';
 const SCREENS: Screen[] = ['Journey', 'Music', 'Movies', 'Light', 'Seat'];
 const MODE: Record<Exclude<Screen, 'Journey'>, DotMode> = { Music: 'music', Movies: 'movies', Light: 'light', Seat: 'seat' };
 const WORD: Record<Screen, string> = { Journey: '6h 02m', Music: 'tap to play', Movies: 'tap for the next', Light: 'drag', Seat: 'drag to recline' };
-const WAVE = ['#0d2f86', '#1a4fb8', '#06195a'];
+const WAVE = ['#05164D', '#00AFCB', '#0a2a6e'];
 const MOMENTS = [{ t: 0.16, label: 'Dinner', icon: '◐', detail: [] }, { t: 0.44, label: 'Movie', icon: '▶', detail: [] }, { t: 0.62, label: 'Rest', icon: '☾', detail: [] }, { t: 0.86, label: 'Breakfast', icon: '◑', detail: [] }];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const buzz = (ms = 10) => { try { navigator.vibrate?.(ms); } catch {} };
@@ -57,7 +57,7 @@ export default function HandsetPulse() {
         <filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="14" result="b" /><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10" /></filter>
       </svg>
       <div className={`${s.device} ${full ? p.fullDevice : ''}`} style={{ transform: full ? 'none' : `perspective(1400px) rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.15}deg)` }}>
-        <div ref={screenRef} className={s.screen}
+        <div ref={screenRef} className={`${s.screen} ${p.ink}`}
           onPointerDown={e => { swipe.current = { x: e.clientX, y: e.clientY }; }}
           onPointerUp={e => { const d = swipe.current; swipe.current = null; if (!d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - d.y)) step(dx < 0 ? 1 : -1, e.clientX, e.clientY); }}>
           <div className={p.breath} />
