@@ -30,6 +30,7 @@ export default function HandsetPulse() {
   };
   useEffect(() => { const f = () => { if (!document.fullscreenElement && full && document.fullscreenEnabled) setFull(false); }; document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, [full]);
   const screenRef = useRef<HTMLDivElement>(null);
+  const auraRef = useRef<HTMLDivElement>(null); // soft gradient layers that drift after your finger
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const base = useRef<{ x: number; y: number } | null>(null);
 
@@ -58,9 +59,10 @@ export default function HandsetPulse() {
       </svg>
       <div className={`${s.device} ${full ? p.fullDevice : ''}`} style={{ transform: full ? 'none' : `perspective(1400px) rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.15}deg)` }}>
         <div ref={screenRef} className={`${s.screen} ${p.ink}`}
+          onPointerMoveCapture={e => { const r = screenRef.current!.getBoundingClientRect(); auraRef.current?.style.setProperty('--fx', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3)); auraRef.current?.style.setProperty('--fy', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3)); }}
           onPointerDown={e => { swipe.current = { x: e.clientX, y: e.clientY }; }}
           onPointerUp={e => { const d = swipe.current; swipe.current = null; if (!d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - d.y)) step(dx < 0 ? 1 : -1, e.clientX, e.clientY); }}>
-          <div className={p.breath} />
+          <div ref={auraRef} className={p.aura} style={{ ['--tx' as any]: tilt.y / 60, ['--ty' as any]: tilt.x / 40 }} aria-hidden><i /><i /><i /><i /></div>
           <button id="fullscreen-toggle" className={p.fullBtn} onPointerDown={e => e.stopPropagation()} onClick={toggleFull} aria-label={full ? 'Exit full screen' : 'Full screen'}>
             <svg viewBox="0 0 24 24">{full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg>
           </button>
