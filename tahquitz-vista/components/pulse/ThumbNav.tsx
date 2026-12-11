@@ -46,7 +46,11 @@ export default function ThumbNav<T extends string>({ items, current, onGo, onOpe
   const O = clampPos(orb ? orb.x * size.w : size.w * (left ? 0.58 : 0.42), orb ? orb.y * size.h : size.h - 120);
   // the fan always opens toward the middle of the screen, so it never runs off an edge
   const dir = Math.atan2(size.w / 2 - O.x, O.y - size.h * 0.45) * 0.85; // radians from straight up
-  const pos = (i: number) => { const k = left ? items.length - 1 - i : i; const a = dir + (left ? 0.44 : -0.44) + (-78 + (k / (items.length - 1)) * 156) * Math.PI / 180; return { x: Math.sin(a) * R, y: -Math.cos(a) * R * 0.92 }; };
+  // preferred: turned counter-clockwise toward the thumb at full radius; on narrow screens ease the turn, then the radius, until it all fits
+  const raw = (i: number, rot: number, rr: number) => { const k = left ? items.length - 1 - i : i; const a = dir + rot + (-78 + (k / (items.length - 1)) * 156) * Math.PI / 180; return { x: Math.sin(a) * rr, y: -Math.cos(a) * rr * 0.92 }; };
+  const fits = (rot: number, rr: number) => items.every((_, i) => { const p = raw(i, rot, rr); const x = O.x + p.x, y = O.y + p.y; return x > 40 && x < size.w - 40 && y > 40 && y < size.h - 40; });
+  let fitRot = 0, fitR = R; search: for (const rr of [R, 140, 128, 116, 104]) for (const f of [1, 0.75, 0.5, 0.25, 0, -0.25, -0.5]) { const rot = (left ? 0.44 : -0.44) * f; if (fits(rot, rr)) { fitRot = rot; fitR = rr; break search; } fitR = rr; }
+  const pos = (i: number) => raw(i, fitRot, fitR);
   const nearest = (cx: number, cy: number) => {
     const r = root.current!.getBoundingClientRect(); const ox = r.left + O.x, oy = r.top + O.y;
     let best: number | null = null, bd = 60 * 60;
@@ -64,7 +68,7 @@ export default function ThumbNav<T extends string>({ items, current, onGo, onOpe
       onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}>
       {open && <div className={s.scrim} onClick={close} />}
       <div className={s.motes} aria-hidden>{MOTES.map((m, i) => <i key={i} style={{ left: `${m.x}%`, top: `${m.y}%`, width: m.r, height: m.r, filter: `blur(${m.b}px)`, transitionDelay: `${m.d}s`, ['--z' as any]: m.z }} />)}</div>
-      <div className={s.arcTrack} /><span className={s.ripple} /><span className={`${s.ripple} ${s.ripple2}`} />
+      <div className={s.arcTrack} style={{ left: O.x - fitR, top: O.y - fitR, width: fitR * 2, height: fitR * 2 }} /><span className={s.ripple} /><span className={`${s.ripple} ${s.ripple2}`} />
       {items.map((t, i) => { const p = pos(i); return (
         <button key={t} id={`nav-${t.toLowerCase()}`} type="button" className={`${s.item} ${current === t ? s.on : ''} ${hot === i ? s.hot : ''}`}
           style={{ ['--x' as any]: `${p.x}px`, ['--y' as any]: `${p.y}px`, ['--d' as any]: `${[0, 1.7, 0.6, 2.9, 1.1][i % 5]}s`, ['--dur' as any]: `${[4.2, 5.6, 4.9, 6.3, 5.1][i % 5]}s`, transitionDelay: open ? `${i * 35}ms` : `${(items.length - i) * 20}ms` }}
