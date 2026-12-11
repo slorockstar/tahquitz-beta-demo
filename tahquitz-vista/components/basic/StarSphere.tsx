@@ -26,6 +26,7 @@ type Props = {
   progress: number; tilt: { x: number; y: number }; moments: { t: number; label: string }[];
   onPeek: (i: number | null, x?: number, y?: number) => void; onZoom?: (z: number) => void;
   sun?: boolean; // optional: light the globe from where the sun really is right now (night side falls into shadow)
+  onSun?: (x: number, y: number, z: number) => void; // where the sun sits relative to the globe on screen (unit dir + depth)
 };
 
 // subsolar point (lon, lat) for a date — declination from day of year, longitude from UTC time
@@ -37,10 +38,10 @@ const subsolar = (d: Date): LL => {
   return [lon, lat];
 };
 
-export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, sun = false }: Props) {
+export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, sun = false, onSun }: Props) {
   const cv = useRef<HTMLCanvasElement>(null);
-  const props = useRef({ progress, tilt, moments, onZoom, sun });
-  props.current = { progress, tilt, moments, onZoom, sun };
+  const props = useRef<Pick<Props, "progress" | "tilt" | "moments" | "onZoom" | "sun" | "onSun">>({ progress, tilt, moments, onZoom, sun, onSun });
+  props.current = { progress, tilt, moments, onZoom, sun, onSun };
   const st = useRef({
     yaw: 0, pitch: 0, off: [0, 0], zoom: 1, zoomT: 1, idle: 0, t0: 0,
     finger: null as null | { x: number; y: number }, pts: new Map<number, { x: number; y: number }>(), d0: 0, z0: 1,
@@ -144,7 +145,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, su
         const L = s.land[i] ? 1 + settle * 0.55 : 1 - settle * 0.45;
         const twinkle = s.land[i] ? 1 : 0.7 + 0.3 * Math.sin(time * 2 + s.tw[i]);
         const r = (0.5 + depth * 1.3) * (1 + wave * 0.32) * L * unit;
-        const lit = SUN ? 0.12 + 0.88 * Math.min(1, Math.max(0, (s.P[i * 3] * SUN[0] + s.P[i * 3 + 1] * SUN[1] + s.P[i * 3 + 2] * SUN[2] + 0.12) / 0.3)) : 1;
+        const lit = SUN ? 0.42 + 0.58 * Math.min(1, Math.max(0, (s.P[i * 3] * SUN[0] + s.P[i * 3 + 1] * SUN[1] + s.P[i * 3 + 2] * SUN[2] + 0.12) / 0.3)) : 1;
         ctx.globalAlpha = Math.min(1, (0.18 + depth * 0.75) * (0.75 + wave * 0.25) * L * twinkle) * k * starA * lit;
         ctx.fillStyle = '#eaf0ff';
         ctx.beginPath(); ctx.arc(px + s.ox[i], py + s.oy[i], Math.max(0.35, r), 0, 7); ctx.fill();
@@ -153,10 +154,9 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, su
       // real sunlight: a black gradient over the night half that turns with the globe
       if (SUN) {
         ctx.globalCompositeOperation = 'source-over';
-        const [sx, sy, sz] = rot(SUN[0], SUN[1], SUN[2]); const m = Math.hypot(sx, sy) || 1e-4, ux = sx / m, uy = -sy / m;
+        const [sx, sy, sz] = rot(SUN[0], SUN[1], SUN[2]); const m = Math.hypot(sx, sy) || 1e-4, ux = sx / m, uy = -sy / m; props.current.onSun?.(ux * m, uy * m, sz);
         const sg = ctx.createLinearGradient(cx - ux * R, cy - uy * R, cx + ux * R, cy + uy * R);
         for (let j = 0; j <= 10; j++) { const u = -1 + j / 5; const d = u * m + Math.sqrt(Math.max(0, 1 - u * u)) * sz; const night = 1 - Math.min(1, Math.max(0, (d + 0.12) / 0.3)); sg.addColorStop(j / 10, `rgba(1,4,14,${(night * 0.78).toFixed(3)})`); }
-        ctx.globalAlpha = 1; ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, cy, R * 1.01, 0, 7); ctx.fill();
         if (sz > -0.6) { // warm glow on the sunlit limb
           const lx = cx + ux * R * m * 0.9, ly = cy + uy * R * m * 0.9; const lg2 = ctx.createRadialGradient(lx, ly, 0, lx, ly, R * 0.9);
           lg2.addColorStop(0, `rgba(255,214,150,${(0.16 * (sz + 0.6)).toFixed(3)})`); lg2.addColorStop(1, 'rgba(255,214,150,0)');

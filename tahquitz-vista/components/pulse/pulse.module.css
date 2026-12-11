@@ -43,3 +43,12 @@
   transform: translate(calc((var(--fx) + var(--tx)) * 140px), calc((var(--fy) + var(--ty)) * 90px)); }
 @keyframes drift1 { to { translate: 6% -4%; } }
 @keyframes drift2 { to { translate: 10% 6%; } }
+
+/* the real sun, felt in the background: a soft warm light that sits beyond the globe on the sunlit side and turns with it */
+.sunGlow { --sx: 0; --sy: 0; --sz: .5; position: absolute; left: 50%; top: 45%; width: 520px; height: 520px; margin: -260px 0 0 -260px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,214,150,.22), rgba(0,175,203,.10) 45%, transparent 70%);
+  transform: translate(calc(var(--sx) * 150px), calc(var(--sy) * 170px)) scale(calc(.7 + var(--sz) * .5)); opacity: calc(.35 + var(--sz) * .65);
+  transition: transform .8s cubic-bezier(.16,1,.3,1), opacity .8s; pointer-events: none; }
+.field { position: relative; }
+.tiltBtn { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); border: 0; border-radius: 999px; padding: 12px 20px; font: 600 13px 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  background: #00AFCB; color: #05164D; box-shadow: 0 10px 24px -8px rgba(0,175,203,.7); touch-action: manipulation; z-index: 5; }

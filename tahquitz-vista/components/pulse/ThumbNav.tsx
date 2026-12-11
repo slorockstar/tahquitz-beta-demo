@@ -20,7 +20,7 @@ const LABEL: Record<string, string> = { Journey: 'Flight', Music: 'Music', Movie
 
 // bokeh motes that float between the receding room and the menu, for depth
 const MOTES = Array.from({ length: 22 }, (_, i) => ({ x: (i * 47) % 100, y: 8 + ((i * 71) % 70), r: 3 + ((i * 13) % 5) * (i % 4 === 0 ? 7 : 2), b: i % 4 === 0 ? 6 : (i % 3), d: (i % 7) * 0.09, z: (i % 5) / 4 }));
-const R = 118, HOLD = 480;
+const R = 152, HOLD = 480;
 
 export default function ThumbNav<T extends string>({ items, current, onGo, onOpen }: { items: T[]; current: T; onGo: (t: T, x?: number, y?: number) => void; onOpen?: (o: boolean) => void }) {
   const [open, setOpenRaw] = useState(false);
@@ -42,7 +42,7 @@ export default function ThumbNav<T extends string>({ items, current, onGo, onOpe
   }, []);
 
   // orb centre in px (clamped so the orb and its fan stay reachable)
-  const clampPos = (x: number, y: number) => ({ x: Math.max(44, Math.min(size.w - 44, x)), y: Math.max(150, Math.min(size.h - 56, y)) });
+  const clampPos = (x: number, y: number) => ({ x: Math.max(44, Math.min(size.w - 44, x)), y: Math.max(190, Math.min(size.h - 56, y)) });
   const O = clampPos(orb ? orb.x * size.w : size.w * (left ? 0.58 : 0.42), orb ? orb.y * size.h : size.h - 120);
   // the fan always opens toward the middle of the screen, so it never runs off an edge
   const dir = Math.atan2(size.w / 2 - O.x, O.y - size.h * 0.45) * 0.85; // radians from straight up
@@ -57,7 +57,7 @@ export default function ThumbNav<T extends string>({ items, current, onGo, onOpe
   // one pick per tap, whichever of click / touchend arrives first (iOS Safari can drop one of them)
   const pick = (t: T, x?: number, y?: number) => { const now = Date.now(); if (now - lastPick.current < 400) return; lastPick.current = now; close(); onGo(t, x, y); };
   const flipDir = { x: -Math.sin(dir) * 0, y: 0 };
-  const fx = O.x + Math.sin(dir) * 172 + flipDir.x, fy = O.y - Math.cos(dir) * 172;
+  const fx = O.x + Math.sin(dir) * 210 + flipDir.x, fy = O.y - Math.cos(dir) * 210;
 
   return (
     <div ref={root} className={`${s.nav} ${open ? s.open : ''} ${lift ? s.lift : ''}`} style={{ ['--ox' as any]: `${O.x}px`, ['--oy' as any]: `${O.y}px` }}

@@ -32,10 +32,13 @@ export default function HandsetPulse() {
   const [wins, setWins] = useState(0);
   // iOS only delivers gyroscope / motion after the user grants it from a tap
   const asked = useRef(false);
+  const [motionOk, setMotionOk] = useState(false);
   const askMotion = () => {
-    if (asked.current) return; asked.current = true;
+    if (asked.current) return;
     const DO = (window as any).DeviceOrientationEvent, DM = (window as any).DeviceMotionEvent;
-    try { DO?.requestPermission?.().catch(() => {}); } catch {}
+    if (typeof DO?.requestPermission !== 'function') { asked.current = true; return; }
+    // must run synchronously inside a click / touchend for Safari to show the prompt
+    DO.requestPermission().then((r: string) => { if (r === 'granted') { asked.current = true; base.current = null; setMotionOk(true); } }).catch(() => {});
     try { DM?.requestPermission?.().catch(() => {}); } catch {}
   };
   const toggleFull = async () => {
@@ -59,7 +62,7 @@ export default function HandsetPulse() {
   const step = (d: number, x?: number, y?: number) => { const i = SCREENS.indexOf(screen) + d; if (i >= 0 && i < SCREENS.length) go(SCREENS[i], x, y); };
 
   useEffect(() => {
-    const onOri = (e: DeviceOrientationEvent) => { const raw = { x: e.beta ?? 0, y: e.gamma ?? 0 }; if (!base.current) base.current = raw; setTilt({ x: clamp(raw.x - base.current.x, -40, 40), y: clamp(raw.y - base.current.y, -60, 60) }); };
+    const onOri = (e: DeviceOrientationEvent) => { if (e.beta == null) return; setMotionOk(true); const raw = { x: e.beta ?? 0, y: e.gamma ?? 0 }; if (!base.current) base.current = raw; setTilt({ x: clamp(raw.x - base.current.x, -40, 40), y: clamp(raw.y - base.current.y, -60, 60) }); };
     const onMouse = (e: MouseEvent) => setTilt({ x: (e.clientY / window.innerHeight - 0.5) * 30, y: (e.clientX / window.innerWidth - 0.5) * 60 });
     window.addEventListener('deviceorientation', onOri); window.addEventListener('mousemove', onMouse);
     // shake: a hard jolt tells every room to scatter (and the maze to deal a new puzzle)
@@ -78,10 +81,10 @@ export default function HandsetPulse() {
       <div className={`${s.device} ${full ? p.fullDevice : ''}`} style={{ transform: full || touch ? 'none' : `perspective(1400px) rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.15}deg)` }}>
         <div ref={screenRef} className={`${s.screen} ${p.ink}`}
           onPointerMoveCapture={e => { const r = screenRef.current!.getBoundingClientRect(); auraRef.current?.style.setProperty('--fx', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3)); auraRef.current?.style.setProperty('--fy', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3)); }}
-          onPointerDownCapture={askMotion}
+          onClickCapture={askMotion} onTouchEndCapture={askMotion}
           onPointerDown={e => { swipe.current = { x: e.clientX, y: e.clientY }; }}
           onPointerUp={e => { const d = swipe.current; swipe.current = null; if (!d) return; const dx = e.clientX - d.x; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - d.y)) step(dx < 0 ? 1 : -1, e.clientX, e.clientY); }}>
-          <div ref={auraRef} className={p.aura} style={{ ['--tx' as any]: tilt.y / 60, ['--ty' as any]: tilt.x / 40 }} aria-hidden><i /><i /><i /><i /></div>
+          <div ref={auraRef} className={p.aura} style={{ ['--tx' as any]: tilt.y / 60, ['--ty' as any]: tilt.x / 40 }} aria-hidden><i /><i /><i /><i /><b className={p.sunGlow} /></div>
           <button id="fullscreen-toggle" className={p.fullBtn} onPointerDown={e => e.stopPropagation()} onClick={toggleFull} aria-label={full ? 'Exit full screen' : 'Full screen'}>
             <svg viewBox="0 0 24 24">{full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg>
           </button>
@@ -92,9 +95,10 @@ export default function HandsetPulse() {
               <b>{screen === 'Play' && wins ? `${wins} solved · ${Math.max(1, Math.min(6, Math.ceil(HOURS_LEFT)))} rings` : val != null ? `${Math.round(val * 100)}%` : WORD[screen]}</b>
             </div>
             {screen === 'Journey'
-              ? <div className={p.field}><Globe sun progress={PROGRESS} tilt={tilt} moments={MOMENTS} onZoom={() => {}} onPeek={() => {}} /></div>
+              ? <div className={p.field}><Globe sun onSun={(x, y, z) => { const a = auraRef.current; if (!a) return; a.style.setProperty('--sx', x.toFixed(3)); a.style.setProperty('--sy', y.toFixed(3)); a.style.setProperty('--sz', ((z + 1) / 2).toFixed(3)); }} progress={PROGRESS} tilt={tilt} moments={MOMENTS} onZoom={() => {}} onPeek={() => {}} /></div>
               : screen === 'Play'
-              ? <div className={p.field}><Maze tilt={tilt} hoursLeft={HOURS_LEFT} onWin={setWins} /></div>
+              ? <div className={p.field}><Maze tilt={tilt} hoursLeft={HOURS_LEFT} onWin={setWins} />
+                  {touch && !motionOk && <button id="enable-tilt" className={p.tiltBtn} onClick={e => { e.stopPropagation(); asked.current = false; askMotion(); }}>Tap to roll with tilt</button>}</div>
               : <div className={p.field}><DotField mode={MODE[screen]} tilt={tilt} onValue={setVal} /></div>}
           </div></div>
 
