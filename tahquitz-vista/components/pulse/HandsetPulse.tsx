@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import s from '@/components/basic/basic.module.css';
 import p from './pulse.module.css';
-import Orbit from '@/components/basic/Orbit';
+import ThumbNav from './ThumbNav';
 import Globe from '@/components/basic/StarSphere';
 import DotField, { type DotMode } from './DotField';
 
@@ -65,7 +65,7 @@ export default function HandsetPulse() {
               : <div className={p.field}><DotField mode={MODE[screen]} tilt={tilt} onValue={setVal} /></div>}
           </div>
 
-          <Orbit items={SCREENS} current={screen} onGo={go} tilt={tilt} onShortcut={() => buzz()} />
+          <ThumbNav items={SCREENS} current={screen} onGo={go} />
 
           {wave && (
             <div className={s.wave} key={wave.key} style={{ ['--wc' as any]: wave.color }}>
