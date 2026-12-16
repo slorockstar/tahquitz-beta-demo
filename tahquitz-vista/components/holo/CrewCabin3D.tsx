@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createWindowScene, contactShadow, type Tilt } from './holo3d';
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildSuite } from './suiteModel';
 
 export default function CrewCabin3D({ k, arrived, tilt }: { k: number; arrived: boolean; tilt: Tilt }) {
@@ -53,44 +53,20 @@ export default function CrewCabin3D({ k, arrived, tilt }: { k: number; arrived: 
     const legL = limb(-0.08, -0.2, 0.045, 0.32, 0.34, skin, skin), legR = limb(0.08, -0.2, 0.045, 0.32, 0.34, skin, skin);
     const armL = limb(-0.21, 0.56, 0.038, 0.24, 0.22, uni, skin), armR = limb(0.21, 0.56, 0.038, 0.24, 0.22, uni, skin);
     const cs = contactShadow(0.6, 0.6, 0.45); cs.position.y = 0.006; crew.add(cs);
-    // Anna: a photoscanned person (RenderPeople), walked procedurally on her own skeleton. The simple figure stands in until she loads.
-    type Rig = { bone: THREE.Bone; rest: THREE.Quaternion };
-    let anna: { root: THREE.Object3D; b: Record<string, Rig>; side: Record<string, number> } | null = null;
-    const tl = new THREE.TextureLoader();
-    const dif = tl.load('/holo/anna/anna_dif.jpg'); dif.colorSpace = THREE.SRGBColorSpace; dif.flipY = true;
-    const nrm = tl.load('/holo/anna/anna_norm.jpg');
-    new FBXLoader().load("/holo/anna/anna.fbx", obj => { if (mixer) return;
-      const mat = new THREE.MeshStandardMaterial({ map: dif, normalMap: nrm, roughness: 0.7 });
-      obj.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isMesh) { m.material = mat; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } });
-      const box = new THREE.Box3().setFromObject(obj); const h = box.max.y - box.min.y || 1; obj.scale.multiplyScalar(1.65 / h);
-      const box2 = new THREE.Box3().setFromObject(obj); obj.position.y -= box2.min.y;
-      crew.add(obj); hip.visible = false; obj.updateMatrixWorld(true);
-      const b: Record<string, Rig> = {}; const side: Record<string, number> = {};
-      const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert();
-      obj.traverse(o => { if ((o as THREE.Bone).isBone) { const bone = o as THREE.Bone; b[bone.name] = { bone, rest: bone.quaternion.clone() }; side[bone.name] = Math.sign(bone.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).x) || 1; } });
-      anna = { root: obj, b, side }; obj.userData.baseY = obj.position.y;
-    }, undefined, () => {});
-    // Preferred: real motion capture. If Mixamo exports are present (anna_walk.fbx = character + walk, anna_wave.fbx = wave clip),
-    // she plays real animation through an AnimationMixer instead of the procedural walk.
-    let mixer: THREE.AnimationMixer | null = null, walkA: THREE.AnimationAction | null = null, waveA: THREE.AnimationAction | null = null, mocapRoot: THREE.Object3D | null = null;
-    new FBXLoader().load('/holo/anna/anna_walk.fbx', obj => {
-      const mat = new THREE.MeshStandardMaterial({ map: dif, normalMap: nrm, roughness: 0.7 });
-      obj.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isMesh) { m.material = mat; m.castShadow = true; m.frustumCulled = false; } });
+    // Anna: a photoscanned person (RenderPeople "Claudia") with real motion capture from Mixamo — a walk, and a formal bow on arrival.
+    // The simple figure stands in until she has loaded.
+    let mixer: THREE.AnimationMixer | null = null, walkA: THREE.AnimationAction | null = null, bowA: THREE.AnimationAction | null = null;
+    const gl = new GLTFLoader();
+    const inPlace = (c: THREE.AnimationClip) => { c.tracks = c.tracks.filter(tr => !/Hips.*\.position$/i.test(tr.name)); return c; };
+    gl.load('/holo/anna/anna_walk.glb', g => {
+      const obj = g.scene; obj.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; const mt = m.material as THREE.MeshStandardMaterial; mt.roughness = 0.7; mt.metalness = 0; } });
       const box = new THREE.Box3().setFromObject(obj); obj.scale.multiplyScalar(1.65 / ((box.max.y - box.min.y) || 1));
+      crew.add(obj); hip.visible = false;
       mixer = new THREE.AnimationMixer(obj);
-      const clip = obj.animations[0]; if (clip) { clip.tracks = clip.tracks.filter(tr => !/Hips\.position/.test(tr.name)); walkA = mixer.clipAction(clip); walkA.play(); }
-      if (anna) { crew.remove(anna.root); anna = null; }
-      hip.visible = false; crew.add(obj); mocapRoot = obj;
-      new FBXLoader().load('/holo/anna/anna_wave.fbx', w2 => { const c = w2.animations[0]; if (c && mixer) { waveA = mixer.clipAction(c); waveA.setLoop(THREE.LoopOnce, 1); waveA.clampWhenFinished = true; } }, undefined, () => {});
+      if (g.animations[0]) { walkA = mixer.clipAction(inPlace(g.animations[0])); walkA.play(); }
+      gl.load('/holo/anna/anna_bow.glb', b => { if (b.animations[0] && mixer) { bowA = mixer.clipAction(inPlace(b.animations[0])); bowA.setLoop(THREE.LoopOnce, 1); bowA.clampWhenFinished = true; } }, undefined, () => {});
     }, undefined, () => {});
-    let waved = false, lastT = 0;
-    // rotate a bone about an axis given in Anna's own space (x = right/left, y = up, z = forward)
-    const qa = new THREE.Quaternion(), qp = new THREE.Quaternion(), qr = new THREE.Quaternion(), ax = new THREE.Vector3();
-    const turn = (name: string, axis: THREE.Vector3, ang: number) => { if (!anna) return; const r = anna.b[name]; if (!r) return;
-      anna.root.getWorldQuaternion(qr); ax.copy(axis).applyQuaternion(qr);
-      (r.bone.parent as THREE.Object3D).getWorldQuaternion(qp); ax.applyQuaternion(qp.clone().invert());
-      qa.setFromAxisAngle(ax.normalize(), ang); r.bone.quaternion.copy(qa).multiply(r.rest); };
-    const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
+    let bowed = false, lastT = 0;
     // path: galley → aisle → stops beside 1A, facing it
     const PATH = [new THREE.Vector3(0.0, 0, -1.75), new THREE.Vector3(-0.88, 0, -1.3), new THREE.Vector3(-0.88, 0, 0.45), new THREE.Vector3(-0.98, 0, 0.6)];
     const lens = PATH.slice(1).map((p, i) => p.distanceTo(PATH[i])), tot = lens.reduce((a, b) => a + b, 0);
@@ -109,24 +85,11 @@ export default function CrewCabin3D({ k, arrived, tilt }: { k: number; arrived: 
       if (A) { armR.top.rotation.z = 0.25; armR.kn.rotation.x = -1.2; } // a small greeting gesture
       if (mixer) {
         const dt = Math.min(0.05, t - lastT); mixer.update(dt);
-        if (walkA) walkA.timeScale = walking ? 1 : 0.0001;
-        if (A && !waved && waveA && walkA) { waved = true; walkA.crossFadeTo(waveA.reset().play(), 0.4, false); }
-        if (!A) waved = false;
-        if (mocapRoot) { mocapRoot.position.x = 0; mocapRoot.position.z = 0; }
+        if (walkA && !bowed) walkA.timeScale += ((walking ? 1 : 0) - walkA.timeScale) * 0.1;
+        if (A && !bowed && bowA && walkA) { bowed = true; bowA.reset().play(); walkA.crossFadeTo(bowA, 0.5, false); }
+        if (!A && bowed && walkA && bowA) { bowed = false; bowA.crossFadeTo(walkA.reset().play(), 0.4, false); }
       }
       lastT = t;
-      if (anna) {
-        const S2 = anna.side; Object.values(anna.b).forEach(r => r.bone.quaternion.copy(r.rest));
-        // arms down from the A-pose, then swing; legs swing with a knee bend; a little torso counter-rotation
-        const armDown = 1.32;
-        turn('upperarm_l', Z, -S2['upperarm_l'] * armDown); turn("upperarm_r", Z, -S2["upperarm_r"] * armDown); anna.root.updateMatrixWorld(true);
-        if (walking) {
-          turn("upperleg_l", X, -sw * 0.6); turn("upperleg_r", X, sw * 0.6); turn("spine_01", new THREE.Vector3(0, 1, 0), Math.sin(ph) * 0.08); anna.root.updateMatrixWorld(true);
-          turn("lowerleg_l", X, Math.max(0, Math.sin(ph)) * 0.7); turn("lowerleg_r", X, Math.max(0, -Math.sin(ph)) * 0.7);
-        }
-        if (A) { turn('lowerarm_r', X, -1.1); turn('head', X, 0.12); }
-        anna.root.position.y = anna.root.userData.baseY + (walking ? Math.abs(Math.cos(ph)) * 0.015 : 0);
-      }
       (ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + Math.sin(t * (A ? 8 : 2.5)) * 0.3;
       cabin.rotation.y = -0.35 + Math.sin(t * 0.15) * 0.03;
     });
