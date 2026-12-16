@@ -184,3 +184,102 @@
 .crewText b { display: block; font-size: 24px; font-weight: 300; }
 .crewText span { display: block; margin-top: 6px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; opacity: .7; }
 .crewText button { margin-top: 12px; border: 0; border-radius: 999px; padding: 9px 20px; font: 600 12px 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #fff; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); touch-action: manipulation; }
+
+/* =========== v3: clean iOS glass =========== */
+.stage { background: #060a26; }
+.stage::before { display: none; }
+.blobs { position: absolute; inset: -10%; pointer-events: none; transition: transform .4s ease-out; filter: blur(50px); }
+.blobs i { position: absolute; border-radius: 50%; opacity: .55; animation: blob 26s ease-in-out infinite alternate; }
+.blobs i:nth-child(1) { width: 70%; aspect-ratio: 1; left: -10%; top: 0; background: #1d3bb8; }
+.blobs i:nth-child(2) { width: 60%; aspect-ratio: 1; right: -15%; top: 18%; background: #7a5cff; opacity: .4; animation-duration: 32s; }
+.blobs i:nth-child(3) { width: 55%; aspect-ratio: 1; left: 20%; top: 45%; background: #00AFCB; opacity: .3; animation-duration: 38s; }
+@keyframes blob { to { transform: translate(8%, -6%) scale(1.12); } }
+.portal { perspective: 1100px; }
+.head span { font-weight: 600; letter-spacing: .18em; font-size: 12px; opacity: .6; }
+.head b { font-weight: 600; font-size: 28px; letter-spacing: -.01em; }
+
+/* glass primitives: frosted, thin bright edge, no texture */
+.glassList, .glassChips button, .pill, .fullBtn, .crewInfo, .ringItem {
+  background: rgba(255,255,255,.09); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.28), inset 0 1px 0 rgba(255,255,255,.18), 0 12px 30px -12px rgba(0,0,0,.5); }
+.pill::before { display: none; }
+.ringItem { color: #fff; }
+.ringOn { background: rgba(255,255,255,.92); color: #0b1240; box-shadow: 0 0 0 6px rgba(255,255,255,.12), 0 16px 40px -10px rgba(0,0,0,.6); }
+
+/* the dial: one clean frosted glass disc */
+.dialGlass { background: rgba(255,255,255,.08); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.35), inset 0 1px 0 rgba(255,255,255,.25), 0 30px 60px -20px rgba(0,0,0,.6); }
+.dialMill { display: none; }
+.dk { color: rgba(255,255,255,.85); font-weight: 600; letter-spacing: .14em; }
+.dk svg { width: 18px; height: 18px; }
+.dialCenter { inset: 32%; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.4), inset 0 1px 0 rgba(255,255,255,.3), 0 6px 20px -6px rgba(0,0,0,.5); }
+.dkLit { color: #fff !important; text-shadow: none; }
+.dialCenter.dkLit { background: rgba(255,255,255,.3); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.6); }
+.hint { font-weight: 500; letter-spacing: .06em; text-transform: none; font-size: 12px; opacity: .5; }
+
+/* ---------- media: cover flow + glass track list ---------- */
+.media { position: absolute; inset: 0; }
+.flow { position: absolute; left: 50%; top: 27%; width: 0; height: 0; transform-style: preserve-3d; transition: top .5s cubic-bezier(.3,1.2,.4,1); }
+.cover { position: absolute; left: -82px; top: -82px; width: 164px; height: 164px; border-radius: 14px; overflow: hidden; transition: transform .5s cubic-bezier(.3,1.2,.4,1), opacity .4s; box-shadow: 0 24px 50px -18px rgba(0,0,0,.8); }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.coverOn { box-shadow: inset 0 0 0 .5px rgba(255,255,255,.3), 0 34px 70px -20px rgba(0,0,0,.9); }
+.coverGlare { position: absolute; inset: 0; background: radial-gradient(circle at center, rgba(255,255,255,.35), transparent 45%); background-size: 200% 200%; mix-blend-mode: soft-light; pointer-events: none; }
+.mediaVideo .cover { left: -66px; top: -99px; width: 132px; height: 198px; }
+.mediaList .flow { top: 20%; }
+.mediaList .cover:not(.coverOn) { opacity: .25 !important; }
+.meta { position: absolute; left: 0; right: 0; top: 44%; text-align: center; transition: top .5s cubic-bezier(.3,1.2,.4,1); }
+.mediaList .meta { top: 36%; }
+.meta b { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.meta span { display: block; margin-top: 3px; font-size: 13px; opacity: .6; }
+.glassList { position: absolute; left: 7%; right: 7%; top: 54%; border-radius: 22px; padding: 8px 6px; transition: top .5s cubic-bezier(.3,1.2,.4,1), transform .5s; }
+.mediaList .glassList { top: 46%; transform: scale(1.03); }
+.listHead { display: flex; justify-content: space-between; padding: 4px 12px 6px; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; opacity: .5; }
+.row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; font-size: 14px; transition: background .25s; }
+.rowOn { background: rgba(255,255,255,.16); }
+.rowNum { width: 20px; font-size: 12px; opacity: .5; font-variant-numeric: tabular-nums; }
+.rowName { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rowLen { font-size: 12px; opacity: .5; font-variant-numeric: tabular-nums; }
+.rowNow .rowName { color: #7fe3ff; font-weight: 600; }
+.eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; opacity: 1; }
+.eq b { width: 3px; background: #7fe3ff; border-radius: 2px; animation: eq .9s ease-in-out infinite alternate; }
+.eq b:nth-child(2) { animation-delay: -.3s; } .eq b:nth-child(3) { animation-delay: -.6s; }
+@keyframes eq { from { height: 3px; } to { height: 12px; } }
+
+/* ---------- 3D scenes + glass chips ---------- */
+.scene3d { position: absolute; left: 0; right: 0; top: 13%; bottom: 13%; }
+.glassChips { position: absolute; left: 0; right: 0; bottom: 2%; display: flex; justify-content: center; gap: 8px; padding: 0 4%; }
+.glassChips button { flex: 1; max-width: 120px; border: 0; border-radius: 16px; padding: 9px 4px; color: #fff; font: 600 12px 'Helvetica Neue', Helvetica, Arial, sans-serif; display: flex; flex-direction: column; align-items: center; gap: 3px; touch-action: manipulation; transition: background .25s, transform .3s; }
+.glassChips button b { font-size: 11px; font-weight: 500; opacity: .6; font-variant-numeric: tabular-nums; }
+.glassChips button i { width: 10px; height: 10px; border-radius: 50%; margin-bottom: 2px; }
+.glassChips .chipOn { background: rgba(255,255,255,.88); color: #0b1240; transform: translateY(-3px); }
+.parts, .lights, .seat { display: none; }
+
+/* ---------- crew live activity ---------- */
+.pillLive { width: 168px; }
+.pillAvatar { position: absolute; left: 6px; top: 5px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #0b1240; background: linear-gradient(135deg, #fff, #bfe9ff); }
+.pillLive .pillLabel { left: 42px; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; }
+.pillEta { position: absolute; right: 5px; top: 5px; width: 28px; height: 28px; rotate: -90deg; }
+.pillEta circle { fill: none; stroke: rgba(255,255,255,.2); stroke-width: 3; }
+.pillEta circle + circle { stroke: #7fe3ff; stroke-linecap: round; stroke-dasharray: 94.2; transition: stroke-dashoffset .2s linear; }
+.pillEta text { rotate: 90deg; transform-origin: 18px 18px; fill: #fff; font: 700 11px 'Helvetica Neue', Helvetica, Arial; text-anchor: middle; }
+.crewLive { position: absolute; left: 0; right: 0; top: 0; height: 64%; z-index: 15; animation: fade .35s both; background: radial-gradient(80% 60% at 50% 45%, rgba(10,16,60,.55), rgba(4,7,26,.88)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); perspective: 700px; }
+.plan { position: absolute; left: 50%; top: 9%; width: 190px; height: 290px; margin-left: -95px; transform-style: preserve-3d; transform-origin: 50% 40%; transition: transform .3s ease-out; }
+.fuselage { position: absolute; inset: 0; border-radius: 95px 95px 40px 40px; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2), 0 0 60px rgba(122,92,255,.25); }
+.suite { position: absolute; width: 26px; height: 30px; margin: -15px 0 0 -13px; border-radius: 9px; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.3); }
+.suiteMe { background: rgba(127,227,255,.5); box-shadow: 0 0 0 2px #7fe3ff, 0 0 24px #7fe3ff; animation: me 1.8s ease-in-out infinite; }
+@keyframes me { 50% { box-shadow: 0 0 0 5px rgba(127,227,255,.35), 0 0 30px #7fe3ff; } }
+.suiteArrived { animation: arrived .8s ease-out 3; }
+@keyframes arrived { from { box-shadow: 0 0 0 0 rgba(255,255,255,.9), 0 0 30px #fff; } to { box-shadow: 0 0 0 26px rgba(255,255,255,0), 0 0 30px #7fe3ff; } }
+.galley { position: absolute; left: 25%; width: 50%; height: 16px; border-radius: 8px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.25); }
+.trail { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #c7b6ff; }
+.crewDot { position: absolute; width: 18px; height: 18px; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #a78bff 60%, #00AFCB); box-shadow: 0 0 20px #a78bff, 0 0 40px rgba(0,175,203,.6); transition: left .1s linear, top .1s linear; }
+.crewDot b { position: absolute; inset: -10px; border-radius: 50%; border: 1.5px solid rgba(199,182,255,.7); animation: call 1.6s ease-out infinite; }
+.crewInfo { position: absolute; left: 6%; right: 6%; bottom: 4%; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 22px; }
+.crewInfo b { display: block; font-size: 15px; font-weight: 600; }
+.crewInfo span { display: block; margin-top: 2px; font-size: 12px; opacity: .6; }
+.crewInfo > div:nth-child(2) { flex: 1; }
+.crewInfo button { border: 0; border-radius: 999px; padding: 9px 14px; font: 600 13px 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #fff; background: rgba(255,255,255,.14); touch-action: manipulation; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #0b1240; background: linear-gradient(135deg, #fff, #bfe9ff); }
+.pillBody button { background: rgba(255,255,255,.9); color: #0b1240; box-shadow: none; }
+.pillBody .pillGhost { color: #fff; }
+.tiltBtn { background: rgba(255,255,255,.9); color: #0b1240; }
