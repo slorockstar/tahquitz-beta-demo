@@ -17,6 +17,7 @@ const HoloGlobe = dynamic(() => import('./HoloGlobe'), { ssr: false });
 const Lights3D = dynamic(() => import('./Lights3D'), { ssr: false });
 const Media3D = dynamic(() => import('./Media3D'), { ssr: false });
 const CrewCabin3D = dynamic(() => import('./CrewCabin3D'), { ssr: false });
+const Menu3D = dynamic(() => import('./Menu3D'), { ssr: false });
 
 type Screen = 'home' | 'video' | 'audio' | 'lights' | 'seat';
 const RING: { id: Screen | 'crew'; label: string }[] = [
@@ -44,7 +45,7 @@ const AUDIO = ['afterimage', 'blue_note_skies', 'golden_hour_club', 'midnight_bl
 type Film = { title: string; art: string; series: boolean; year: number; rating: string; len: string; genre: string; blurb: string; cast: string; eps: { name: string; len: string }[] };
 const BLURBS = ['A night pilot and a stranded scientist race the dawn across a frozen sea.', 'Three sisters reopen their late father’s harbour bar — and its secrets.', 'When the last lighthouse goes dark, a keeper must choose who to save.', 'An engineer finds a signal hidden in the static of a dying satellite.', 'Neon, rain and one last job in a city that never lands.', 'A quiet lake town, a missing boat, and a summer nobody forgot.', 'A love story told across twelve flights and twelve years.'];
 const VIDEO: Film[] = [...['deep_blue_tv', 'harbor_lights', 'last_light', 'midnight_altitude', 'neon_meridian', 'still_waters', 'velvet_horizon'].map(f => ({ f: `/handset/${f}.jpg`, n: f })), ...['action', 'drama', 'scifi'].map(f => ({ f: `/assets/poster_${f}.png`, n: f }))]
-  .map((x, i) => ({ title: t(x.n), art: x.f, series: i % 3 === 1, year: 2021 + (i % 5), rating: ['PG-13', '12', 'PG', '16'][i % 4], len: ['1h 52m', '2h 04m', '1h 38m', '2h 11m'][i % 4], genre: ['Thriller', 'Drama', 'Sci-Fi', 'Romance', 'Mystery'][i % 5], blurb: BLURBS[i % BLURBS.length], cast: ['Ana Ruiz, Tom Hale', 'Lena Vogt, Idris Cole', 'Mia Chen, Jonas Berg'][i % 3], eps: makeTracks(i + 11, 8, true) }));
+  .map((x, i) => ({ title: t(x.n), art: x.f, series: x.n === 'harbor_lights' || x.n === 'still_waters', year: 2021 + (i % 5), rating: ['PG-13', '12', 'PG', '16'][i % 4], len: ['1h 52m', '2h 04m', '1h 38m', '2h 11m'][i % 4], genre: ['Thriller', 'Drama', 'Sci-Fi', 'Romance', 'Mystery'][i % 5], blurb: BLURBS[i % BLURBS.length], cast: ['Ana Ruiz, Tom Hale', 'Lena Vogt, Idris Cole', 'Mia Chen, Jonas Berg'][i % 3], eps: makeTracks(i + 11, 8, true) }));
 
 const LIGHTS = ['Reading', 'Ambient', 'Table'];
 const PRESETS: { name: string; pose: SeatPose }[] = [
@@ -200,7 +201,7 @@ export default function HandsetHolo() {
         </div>
 
         {/* one quiet label at the top */}
-        {!crewOpen && <div className={s.label} key={`${screen}-${label[screen][0]}`}><span>{label[screen][0]}</span><b>{label[screen][1]}</b></div>}
+        {!crewOpen && !menu && <div className={s.label} key={`${screen}-${label[screen][0]}`}><span>{label[screen][0]}</span><b>{label[screen][1]}</b></div>}
 
         {/* media info card (glass) */}
         {isMedia && !menu && !crewOpen && <div className={`${s.info} ${m.open ? s.infoOpen : ''}`}>
@@ -217,13 +218,11 @@ export default function HandsetHolo() {
           </>}
         </div>}
 
-        {/* module ring (glass spheres) */}
-        <div className={`${s.ring} ${menu ? s.ringOpen : ''}`} aria-hidden={!menu}>
-          {RING.map((r, i) => { let d = i - ring; if (d > 3) d -= 6; if (d < -3) d += 6; const a = d * (Math.PI * 2 / RING.length);
-            return <button key={r.id} className={`${s.ringItem} ${d === 0 ? s.ringOn : ''}`} onClick={() => { setRing(i); if (r.id === 'crew') callCrew(); else go(r.id); }}
-              style={{ transform: `translateX(${Math.sin(a) * 150}px) translateY(${(1 - Math.cos(a)) * -34}px) scale(${0.62 + Math.cos(a) * 0.38})`, opacity: Math.cos(a) * 0.5 + 0.55, zIndex: Math.round(Math.cos(a) * 10) + 10 }}>
-              <svg viewBox="0 0 24 24">{ICON[r.id]}</svg><span>{r.label}</span></button>; })}
-        </div>
+        {/* module menu: real glass spheres in 3D */}
+        {menu && <div className={s.menu3d}>
+          <Menu3D ids={RING.map(r => r.id)} index={ring} tilt={tilt} onIndex={setRing} onChoose={i => { const r = RING[i]; if (r.id === 'crew') callCrew(); else go(r.id); }} />
+          <div className={s.menuLabel} key={ring}>{RING[ring].label}</div>
+        </div>}
 
         {screen === 'home' && mapOn && <HoloMap start={PLANE} nudge={nudge} onExit={() => { setMapOn(false); setZoom(3); setGlobeKey(k => k + 1); }} />}
 

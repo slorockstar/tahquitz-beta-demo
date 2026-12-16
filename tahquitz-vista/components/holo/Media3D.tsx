@@ -14,7 +14,7 @@ export default function Media3D({ arts, index, video, tilt, onIndex, onOpen }: {
     const key = new THREE.DirectionalLight('#ffffff', 1.6); key.position.set(0.6, 1.5, 2); w.scene.add(key);
     w.scene.add(new THREE.AmbientLight('#ffffff', 0.6));
     const loader = new THREE.TextureLoader();
-    const W = video ? 0.4 : 0.48, H = video ? 0.6 : 0.48, Y = 0.36;
+    const W = video ? 0.3 : 0.36, H = video ? 0.45 : 0.36, Y = 0.44;
     const spine = new THREE.MeshStandardMaterial({ color: '#15182a', roughness: 0.6 });
     const covers = arts.map((src, i) => {
       const tex = loader.load(src); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -27,7 +27,7 @@ export default function Media3D({ arts, index, video, tilt, onIndex, onOpen }: {
       const { index: I, tilt: T } = ext.current; w.setTilt(T);
       covers.forEach((c, i) => {
         const d = i - I, ad = Math.abs(d);
-        const tx = d === 0 ? 0 : Math.sign(d) * (0.36 + (ad - 1) * 0.16), tz = d === 0 ? 0.28 : -0.45 - ad * 0.22, ry = d === 0 ? Math.sin(t * 0.6) * 0.06 : -Math.sign(d) * 1.05;
+        const tx = d === 0 ? 0 : Math.sign(d) * (0.3 + (ad - 1) * 0.12), tz = d === 0 ? 0.12 : -0.4 - ad * 0.2, ry = d === 0 ? Math.sin(t * 0.6) * 0.06 : -Math.sign(d) * 1.05;
         c.p.set(tx, Y + (d === 0 ? Math.sin(t * 1.2) * 0.012 : 0), tz);
         c.m.position.lerp(c.p, 0.14); c.r += (ry - c.r) * 0.14; c.m.rotation.y = c.r;
         c.m.visible = ad <= 5; (c.sh.material as THREE.MeshBasicMaterial).opacity = d === 0 ? 0.5 : 0.25;

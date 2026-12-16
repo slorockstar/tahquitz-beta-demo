@@ -382,3 +382,12 @@
 .crewCard span { display: block; margin-top: 2px; font-size: 12px; opacity: .65; }
 .crewCard button { border: 0; border-radius: 999px; padding: 9px 14px; font: 600 13px 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #fff; background: rgba(255,255,255,.18); touch-action: manipulation; }
 .hint { z-index: 20; }
+
+/* =========== v7 fixes =========== */
+/* an earlier rule made these position:relative, which collapsed the dial glass and scattered the old ring */
+.dialGlass, .dialCenter, .fullBtn, .pill { position: absolute; }
+.ring { display: none; }
+.menu3d { position: absolute; inset: 0; z-index: 22; animation: fade .35s both; background: radial-gradient(70% 50% at 50% 38%, rgba(10,14,50,.25), rgba(4,7,26,.55)); }
+.menuLabel { position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; pointer-events: none; animation: fade .3s both; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
+.info { top: 53%; }
+.infoOpen { top: 47%; }
