@@ -184,12 +184,12 @@ export default function HandsetHolo() {
 
   const film = VIDEO[video.idx], alb = AUDIO[audio.idx];
   const rows = screen === 'audio' ? alb.tracks : film.eps;
-  const first = Math.max(0, Math.min(rows.length - 4, m.track - 1));
+  const first = Math.max(0, Math.min(rows.length - 3, m.track - 1));
 
   return (
     <main className={s.page} onClickCapture={askMotion} onTouchEndCapture={askMotion}>
       <h1 className={s.srOnly}>Tahquitz Holo cabin screen</h1>
-      <div className={`${s.stage} ${full ? s.full : ''}`}>
+      <div className={`${s.stage} ${full ? s.full : ''}`} style={{ ['--hue' as any]: `${tilt.y * 5 + tilt.x * 4}deg`, ['--rx' as any]: `${-tilt.x * 0.35}deg`, ['--ry' as any]: `${tilt.y * 0.35}deg` }}>
         <div className={s.blobs} style={{ transform: `translate3d(${-tilt.y * 0.5}px, ${-tilt.x * 0.5}px, 0)` }} aria-hidden><i /><i /><i /></div>
 
         {/* the whole screen is one 3D window */}
@@ -213,7 +213,7 @@ export default function HandsetHolo() {
           </>}
           {(screen === 'audio' || film.series) && <>
             <div className={s.infoMeta}>{screen === 'audio' ? `${alb.sub} · ${alb.tracks.length} tracks` : `Series · Season 1 · ${film.eps.length} episodes`}</div>
-            {m.open && rows.slice(first, first + 4).map((r, k) => { const i = first + k; return <div key={i} className={`${s.row} ${i === m.track ? s.rowOn : ''} ${m.playing === i ? s.rowNow : ''}`}>
+            {m.open && rows.slice(first, first + 3).map((r, k) => { const i = first + k; return <div key={i} className={`${s.row} ${i === m.track ? s.rowOn : ''} ${m.playing === i ? s.rowNow : ''}`}>
               <span className={s.rowNum}>{m.playing === i ? <i className={s.eq}><b /><b /><b /></i> : i + 1}</span><span className={s.rowName}>{r.name.replace(/^\d+\.\s/, '')}</span><span className={s.rowLen}>{r.len}</span></div>; })}
           </>}
         </div>}

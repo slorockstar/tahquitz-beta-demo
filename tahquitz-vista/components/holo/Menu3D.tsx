@@ -1,46 +1,72 @@
 'use client';
-// Menu3D — the module menu as real glass spheres in the 3D window. Iridescent, transparent spheres orbit on a ring;
-// the front one is the choice. Swipe or turn the dial to orbit, tap a sphere to bring it forward, tap the front one to open.
+// Menu3D — the module menu as glossy 3D spheres. When the menu opens they morph in from the screen edges
+// (stretched, like drops), then bounce and snap into round spheres on a gentle arc. Each sphere holds its own colour world.
+// Swipe or turn the dial to roll the arc; tap a sphere to bring it forward; tap the front one to open it.
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { createWindowScene, type Tilt } from './holo3d';
 
 const PATHS: Record<string, string[]> = {
   home: ['M12 4a8 8 0 1 0 0.01 0Z', 'M4 12h16', 'M12 4c3 3 3 13 0 16', 'M12 4c-3 3-3 13 0 16'],
-  video: ['M12 4a8 8 0 1 0 0.01 0Z', 'M10.5 9v6l5-3z'],
+  video: ['M10 8.5v7l6-3.5z'],
   audio: ['M12 4a8 8 0 1 0 0.01 0Z', 'M12 9.8a2.2 2.2 0 1 0 0.01 0Z'],
   lights: ['M12 8a4 4 0 1 0 0.01 0Z', 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4'],
   seat: ['M7 4l2 10h8M9 14l-1 6M17 14v6M6 20h13'],
   crew: ['M12 5.8a3.2 3.2 0 1 0 0.01 0Z', 'M5.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5'],
 };
+// each module's sphere has its own colour world (like small planets)
+const WORLD: Record<string, [string, string, string]> = {
+  home: ['#0a1d6b', '#1f6fd6', '#7fe3ff'], video: ['#3a0b2e', '#c2185b', '#ff9ac2'], audio: ['#22114f', '#6d3df0', '#c6b3ff'],
+  lights: ['#4a2600', '#ff9f1c', '#ffe3a3'], seat: ['#0f2d3a', '#1aa6b7', '#b8f3ff'], crew: ['#1b1b2e', '#5c6bc0', '#e1e5ff'],
+};
+const sphereTex = (id: string) => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d')!; const [a, b, d] = WORLD[id] ?? WORLD.home;
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, d); gr.addColorStop(0.45, b); gr.addColorStop(1, a); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 14; i++) { const x = (i * 97) % 512, y = 40 + ((i * 53) % 180), r = 20 + (i % 5) * 14; const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, 'rgba(255,255,255,.22)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 const iconTex = (id: string) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; g.scale(256 / 24, 256 / 24);
-  g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = 'rgba(160,220,255,.9)'; g.shadowBlur = 1.2;
-  (PATHS[id] ?? []).forEach(p => g.stroke(new Path2D(p))); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 1.6; g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 0.8;
+  (PATHS[id] ?? []).forEach(p => { const P = new Path2D(p); if (id === 'video') g.fill(P); else g.stroke(P); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
 export default function Menu3D({ ids, index, tilt, onIndex, onChoose }: { ids: string[]; index: number; tilt: Tilt; onIndex: (i: number) => void; onChoose: (i: number) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const ext = useRef({ index, tilt, onIndex, onChoose }); ext.current = { index, tilt, onIndex, onChoose };
   useEffect(() => {
-    const w = createWindowScene(host.current!, { exposure: 1.1 });
-    w.scene.add(new THREE.AmbientLight('#ffffff', 0.5));
-    const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(1, 2, 3); w.scene.add(key);
-    const rim = new THREE.PointLight('#a78bff', 3, 4); rim.position.set(-1, 0.6, 0.5); w.scene.add(rim);
-    const N = ids.length, C = new THREE.Vector3(0, 0.3, 0), STEP = 0.36; // a gentle arc, one sphere per slot, no overlap
+    const w = createWindowScene(host.current!, { exposure: 1.05 });
+    w.scene.add(new THREE.AmbientLight('#ffffff', 0.35));
+    const key = new THREE.DirectionalLight('#ffffff', 2.4); key.position.set(-1, 2, 3); w.scene.add(key);
+    const rim = new THREE.DirectionalLight('#bfe9ff', 1.2); rim.position.set(1.5, -0.5, -1); w.scene.add(rim);
+    const N = ids.length, C = new THREE.Vector3(0, 0.3, 0), STEP = 0.36;
     const spheres = ids.map((id, i) => {
-      const glass = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.05, transparent: true, opacity: 0.38, envMapIntensity: 1.6, iridescence: 1, iridescenceIOR: 1.3, iridescenceThicknessRange: [200, 700], clearcoat: 1, depthWrite: false });
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 64, 48), glass); m.userData.i = i;
-      const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(id), transparent: true, depthWrite: false })); icon.scale.setScalar(0.09); m.add(icon);
-      w.scene.add(m); return { m, icon, a: 0 };
+      const mat = new THREE.MeshPhysicalMaterial({ map: sphereTex(id), roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05, sheen: 0.4, sheenColor: new THREE.Color(WORLD[id]?.[2] ?? '#fff'), iridescence: 0.35, iridescenceIOR: 1.3, transparent: true });
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 64, 48), mat); m.userData.i = i;
+      const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(id), transparent: true, depthWrite: false, depthTest: false })); icon.scale.setScalar(0.085); icon.renderOrder = 5; m.add(icon);
+      // start at a screen edge, stretched like a drop
+      const side = i % 2 ? 1 : -1;
+      m.position.set(side * (0.9 + Math.random() * 0.3), 0.3 + (Math.random() - 0.5) * 1.2, 0.2);
+      w.scene.add(m); return { m, icon, v: new THREE.Vector3(), sv: 0, sc: 0.2, delay: i * 0.06 + Math.random() * 0.05, side };
     });
-    let rot = ext.current.index;
+    let rot = ext.current.index; const T0 = performance.now() / 1000;
+    const target = new THREE.Vector3();
     w.onFrame(t => {
-      const { index: I, tilt: T } = ext.current; w.setTilt(T);
-      let target = I; while (target - rot > N / 2) target -= N; while (target - rot < -N / 2) target += N;
-      rot += (target - rot) * 0.12;
-      spheres.forEach((s, i) => { let d = i - rot; while (d > N / 2) d -= N; while (d < -N / 2) d += N; const ad = Math.abs(d);
-        s.m.visible = ad < 2.6; s.m.position.set(C.x + d * STEP, C.y - ad * ad * 0.03 + Math.sin(t * 1.3 + i) * 0.008, C.z - ad * 0.32);
-        const f = Math.max(0, 1 - ad); s.m.scale.setScalar(0.8 + f * 0.75); s.m.rotation.y = t * 0.3 + i;
-        (s.m.material as THREE.MeshPhysicalMaterial).opacity = 0.18 + f * 0.32; (s.icon.material as THREE.SpriteMaterial).opacity = 0.3 + f * 0.7; });
+      const { index: I, tilt: Ti } = ext.current; w.setTilt(Ti);
+      let tg = I; while (tg - rot > N / 2) tg -= N; while (tg - rot < -N / 2) tg += N; rot += (tg - rot) * 0.14;
+      const since = performance.now() / 1000 - T0;
+      spheres.forEach((s, i) => {
+        let d = i - rot; while (d > N / 2) d -= N; while (d < -N / 2) d += N; const ad = Math.abs(d);
+        const f = Math.max(0, 1 - ad);
+        target.set(C.x + d * STEP, C.y - ad * ad * 0.03 + Math.sin(t * 1.3 + i) * 0.008, C.z - ad * 0.32);
+        if (since > s.delay) {
+          // springy position + scale: overshoots, bounces, settles
+          s.v.addScaledVector(target.clone().sub(s.m.position), 0.11).multiplyScalar(0.78); s.m.position.add(s.v);
+          const ts = (0.8 + f * 0.75) * (ad < 2.6 ? 1 : 0); s.sv = (s.sv + (ts - s.sc) * 0.16) * 0.74; s.sc += s.sv;
+        }
+        // morph: stretched along its motion while flying, snapping round as it lands
+        const sp = Math.min(1, s.v.length() * 14), dir = Math.abs(s.v.x) > Math.abs(s.v.y);
+        const sx = dir ? 1 + sp * 0.9 : 1 - sp * 0.35, sy = dir ? 1 - sp * 0.35 : 1 + sp * 0.9;
+        s.m.scale.set(Math.max(0.01, s.sc * sx), Math.max(0.01, s.sc * sy), Math.max(0.01, s.sc));
+        s.m.rotation.y = t * 0.25 + i; s.m.visible = s.sc > 0.02;
+        (s.m.material as THREE.MeshPhysicalMaterial).opacity = 0.55 + f * 0.45; (s.icon.material as THREE.SpriteMaterial).opacity = 0.45 + f * 0.55;
+      });
     });
     w.setGestures({
       onSwipe: d => ext.current.onIndex((ext.current.index + d + N) % N),

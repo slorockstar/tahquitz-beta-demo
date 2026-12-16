@@ -79,13 +79,13 @@ export default function CrewCabin3D({ k, arrived, tilt }: { k: number; arrived: 
       const { k: K, arrived: A, tilt: T } = ext.current; w.setTilt(T);
       const { p, dir } = at(K); crew.position.copy(p);
       const yaw = A ? -Math.PI / 2 : Math.atan2(dir.x, dir.z); crew.rotation.y += (yaw - crew.rotation.y) * 0.12;
-      const walking = !A && K > 0 && K < 1, ph = t * 6.5, sw = walking ? Math.sin(ph) * 0.5 : 0;
+      const walking = !A && K > 0 && K < 1, ph = t * 9, sw = walking ? Math.sin(ph) * 0.5 : 0;
       legL.top.rotation.x = sw; legR.top.rotation.x = -sw; legL.kn.rotation.x = walking ? Math.max(0, -Math.sin(ph)) * 0.6 : 0; legR.kn.rotation.x = walking ? Math.max(0, Math.sin(ph)) * 0.6 : 0;
       armL.top.rotation.x = -sw * 0.7; armR.top.rotation.x = sw * 0.7; hip.position.y = 0.92 + (walking ? Math.abs(Math.cos(ph)) * 0.02 : 0);
       if (A) { armR.top.rotation.z = 0.25; armR.kn.rotation.x = -1.2; } // a small greeting gesture
       if (mixer) {
         const dt = Math.min(0.05, t - lastT); mixer.update(dt);
-        if (walkA && !bowed) walkA.timeScale += ((walking ? 1 : 0) - walkA.timeScale) * 0.1;
+        if (walkA && !bowed) walkA.timeScale += ((walking ? 1.5 : 0) - walkA.timeScale) * 0.1;
         if (A && !bowed && bowA && walkA) { bowed = true; bowA.reset().play(); walkA.crossFadeTo(bowA, 0.5, false); }
         if (!A && bowed && walkA && bowA) { bowed = false; bowA.crossFadeTo(walkA.reset().play(), 0.4, false); }
       }

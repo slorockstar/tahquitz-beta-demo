@@ -11,14 +11,14 @@ export default function Media3D({ arts, index, video, tilt, onIndex, onOpen }: {
   const ext = useRef({ index, tilt, onIndex, onOpen }); ext.current = { index, tilt, onIndex, onOpen };
   useEffect(() => {
     const w = createWindowScene(host.current!, { exposure: 1.0 });
-    const key = new THREE.DirectionalLight('#ffffff', 1.6); key.position.set(0.6, 1.5, 2); w.scene.add(key);
+    const key = new THREE.DirectionalLight("#ffffff", 1.0); key.position.set(0.6, 1.5, 2); w.scene.add(key);
     w.scene.add(new THREE.AmbientLight('#ffffff', 0.6));
     const loader = new THREE.TextureLoader();
     const W = video ? 0.3 : 0.36, H = video ? 0.45 : 0.36, Y = 0.44;
     const spine = new THREE.MeshStandardMaterial({ color: '#15182a', roughness: 0.6 });
     const covers = arts.map((src, i) => {
       const tex = loader.load(src); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      const front = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+      const front = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.55, clearcoat: 0.15, clearcoatRoughness: 0.4, envMapIntensity: 0.4 });
       const m = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.018), [spine, spine, spine, spine, front, spine]); m.userData.i = i;
       const sh = contactShadow(W * 1.4, 0.25, 0.4); sh.position.y = -H / 2 - 0.06; m.add(sh); sh.rotation.x = -Math.PI / 2;
       w.scene.add(m); return { m, sh, p: new THREE.Vector3(i * 0.5, Y, -1), r: 0 };
