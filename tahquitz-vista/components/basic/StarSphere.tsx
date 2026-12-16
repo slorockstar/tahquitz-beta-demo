@@ -27,6 +27,8 @@ type Props = {
   onPeek: (i: number | null, x?: number, y?: number) => void; onZoom?: (z: number, center?: [number, number]) => void;
   sun?: boolean; // optional: light the globe from where the sun really is right now (night side falls into shadow)
   onSun?: (x: number, y: number, z: number) => void; // where the sun sits relative to the globe on screen (unit dir + depth)
+  from?: { ll: LL; label: string }; to?: { ll: LL; label: string }; // optional route (default FRA→JFK)
+  zoomTo?: number; // optional external zoom (e.g. a hardware dial)
 };
 
 // subsolar point (lon, lat) for a date — declination from day of year, longitude from UTC time
@@ -38,10 +40,13 @@ const subsolar = (d: Date): LL => {
   return [lon, lat];
 };
 
-export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, sun = false, onSun }: Props) {
+export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, sun = false, onSun, from, to, zoomTo }: Props) {
   const cv = useRef<HTMLCanvasElement>(null);
-  const props = useRef<Pick<Props, "progress" | "tilt" | "moments" | "onZoom" | "sun" | "onSun">>({ progress, tilt, moments, onZoom, sun, onSun });
-  props.current = { progress, tilt, moments, onZoom, sun, onSun };
+  const props = useRef<any>(null);
+  const A = from ?? { ll: FRA, label: "FRA" }, B = to ?? { ll: JFK, label: "JFK" };
+  const rtKey = `${A.ll}|${B.ll}`; const rtRef = useRef<{ k: string; f: (t: number) => LL } | null>(null);
+  if (!rtRef.current || rtRef.current.k !== rtKey) rtRef.current = { k: rtKey, f: (A.ll === FRA && B.ll === JFK ? route : geoInterpolate(A.ll, B.ll)) as any };
+  props.current = { progress, tilt, moments, onZoom, sun, onSun, zoomTo, A, B, route: rtRef.current.f };
   const st = useRef({
     yaw: 0, pitch: 0, off: [0, 0], zoom: 1, zoomT: 1, idle: 0, t0: 0,
     finger: null as null | { x: number; y: number }, pts: new Map<number, { x: number; y: number }>(), d0: 0, z0: 1,
@@ -68,6 +73,8 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, su
     const proj = geoOrthographic().clipAngle(90).precision(0.4); const path = geoPath(proj, ctx);
     const draw = (now: number) => {
       const { progress: p, tilt: t, moments: ms } = props.current;
+      const route = props.current.route as (t: number) => LL; const { A, B } = props.current;
+      if (typeof props.current.zoomTo === "number") s.zoomT = props.current.zoomTo;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const W = c.clientWidth, H = c.clientHeight;
       if (c.width !== Math.round(W * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
@@ -191,7 +198,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, su
       }
       // moments (gold rings)
       s.mpos = [];
-      ms.forEach((m, i) => {
+      ms.forEach((m: { t: number }, i: number) => {
         const q = pos(route(m.t) as LL); s.mpos[i] = q; if (q.z < 0.05) return;
         ctx.globalAlpha = (m.t < p ? 0.45 : 0.95) * Math.min(1, time / 2);
         ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(q.x, q.y, 5 * unit, 0, 7); ctx.stroke();
@@ -199,7 +206,7 @@ export default function StarSphere({ progress, tilt, moments, onPeek, onZoom, su
       // origin / destination stars
       ctx.globalCompositeOperation = 'source-over';
       ctx.font = '600 10px Helvetica Neue, Helvetica, Arial'; ctx.textAlign = 'center';
-      ([[FRA, 'FRA'], [JFK, 'JFK']] as [LL, string][]).forEach(([ll, n]) => {
+      ([[A.ll, A.label], [B.ll, B.label]] as [LL, string][]).forEach(([ll, n]) => {
         const q = pos(ll); if (q.z < 0) return;
         ctx.globalAlpha = 0.9 * Math.min(1, time / 2); ctx.fillStyle = '#fff';
         ctx.beginPath(); ctx.arc(q.x, q.y, 3 * unit, 0, 7); ctx.fill();

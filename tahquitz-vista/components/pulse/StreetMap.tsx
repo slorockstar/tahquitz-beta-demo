@@ -9,7 +9,7 @@ const KEY = process.env.NEXT_PUBLIC_GMAPS_KEY || 'AIzaSyAeFpBEF0HE8k9omBUr24MqOs
 const DEST = { lat: 40.758, lng: -73.9855 }; // Times Square — Street View at the destination
 
 let loader: Promise<any> | null = null;
-const loadMaps = () => loader ??= new Promise((res, rej) => {
+export const loadMaps = () => loader ??= new Promise((res, rej) => {
   const w = window as any; if (w.google?.maps) return res(w.google.maps);
   w.__gmReady = () => res(w.google.maps);
   const s = document.createElement('script'); s.async = true; s.onerror = rej;

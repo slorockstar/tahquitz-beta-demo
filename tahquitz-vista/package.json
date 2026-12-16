@@ -10,6 +10,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@types/three": "^0.187.0",
     "cobe": "^2.0.1",
     "d3-geo": "^3.1.2",
     "framer-motion": "^12.40.0",
@@ -20,6 +21,7 @@
     "react-grid-layout": "^2.2.3",
     "react-resizable": "^4.0.2",
     "shaka-player": "^5.1.10",
+    "three": "^0.187.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2"
   },
