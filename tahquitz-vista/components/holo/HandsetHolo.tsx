@@ -9,10 +9,11 @@ import { geoInterpolate } from 'd3-geo';
 import s from './holo.module.css';
 import Dial, { type DialEvent } from './Dial';
 import Shelf, { type ShelfItem } from './Shelf';
-import Globe from '@/components/basic/StarSphere';
 import HoloMap from './HoloMap';
 import { PARTS, type SeatPart, type SeatPose } from './Seat3D';
 const Seat3D = dynamic(() => import('./Seat3D'), { ssr: false });
+const HoloGlobe = dynamic(() => import('./HoloGlobe'), { ssr: false });
+const CrewHolo = dynamic(() => import('./CrewHolo'), { ssr: false });
 
 type Screen = 'home' | 'video' | 'audio' | 'lights' | 'seat';
 const RING: { id: Screen | 'crew'; label: string }[] = [
@@ -70,6 +71,10 @@ export default function HandsetHolo() {
   const [menu, setMenu] = useState(false);
   const [ring, setRing] = useState(0);
   const [crew, setCrew] = useState(false);
+  const [pill, setPill] = useState(false); // header soft button expanded (tap or pull down)
+  const pillDrag = useRef<number | null>(null);
+  const [full, setFull] = useState(false);
+  const toggleFull = async () => { const on = !full; setFull(on); try { if (on) await document.documentElement.requestFullscreen?.(); else if (document.fullscreenElement) await document.exitFullscreen(); } catch {} };
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [motionOk, setMotionOk] = useState(false);
   const [touch, setTouch] = useState(false);
@@ -164,7 +169,7 @@ export default function HandsetHolo() {
   return (
     <main className={s.page} onClickCapture={askMotion} onTouchEndCapture={askMotion}>
       <h1 className={s.srOnly}>Tahquitz Holo cabin screen</h1>
-      <div className={s.stage}>
+      <div className={`${s.stage} ${full ? s.full : ''}`}>
         {/* the holographic portal: dotted walls receding into the screen, swung by the gyroscope */}
         <div className={s.portal}>
           <div className={s.box} style={{ transform: `rotateX(${-tilt.x * 0.35}deg) rotateY(${tilt.y * 0.35}deg)` }}>
@@ -172,7 +177,7 @@ export default function HandsetHolo() {
             <div className={`${s.content} ${s[enter]} ${menu ? s.recede : ''}`} key={screen}>
               {screen === 'home' && <>
                 <div className={s.head}><span>LAX <em>→</em> HAM</span><b>{Math.floor(left / 60)}h {String(left % 60).padStart(2, '0')}m left</b></div>
-                <div className={s.globe}><Globe key={globeKey} sun from={LAX} to={HAM} progress={PROGRESS} tilt={tilt} moments={MOMENTS} zoomTo={zoom} onPeek={() => {}} onZoom={z => { setZoom(z); if (z >= 3.4) { setZoom(3.5); setMapOn(true); } }} /></div>
+                <div className={s.globe}><HoloGlobe key={globeKey} from={LAX.ll} to={HAM.ll} progress={PROGRESS} zoom={zoom} tilt={tilt} onZoom={z => { setZoom(z); if (z >= 3.4) { setZoom(3.5); setMapOn(true); } }} /></div>
               </>}
               {screen === 'video' && <><div className={s.head}><span>Video</span><b>{VIDEO.length} titles</b></div><Shelf kind="video" items={VIDEO} index={vIdx} playing={vPlay} tilt={tilt} /></>}
               {screen === 'audio' && <><div className={s.head}><span>Audio</span><b>{aPlay ? 'Now playing' : `${AUDIO.length} albums`}</b></div><Shelf kind="audio" items={AUDIO} index={aIdx} playing={aPlay} tilt={tilt} /></>}
@@ -200,7 +205,23 @@ export default function HandsetHolo() {
 
         {screen === 'home' && mapOn && <HoloMap start={PLANE} nudge={nudge} onExit={() => { setMapOn(false); setZoom(3); setGlobeKey(k => k + 1); }} />}
 
-        {crew && <div className={s.crew}><i /><i /><i /><div><b>Crew called</b><span>Seat 1A · centre to cancel</span></div></div>}
+        {/* Crew: a soft pill in the header. Tap or pull it down and it stretches open; call, and a hologram walks toward you */}
+        <div className={`${s.pill} ${pill ? s.pillOpen : ''} ${crew ? s.pillCalled : ''}`}
+          onPointerDown={e => { e.stopPropagation(); pillDrag.current = e.clientY; }}
+          onPointerMove={e => { if (pillDrag.current != null && e.clientY - pillDrag.current > 30) { setPill(true); pillDrag.current = null; } }}
+          onPointerUp={e => { e.stopPropagation(); if (pillDrag.current != null && !crew) setPill(p => !p); pillDrag.current = null; }}>
+          <span className={s.pillDot} /><span className={s.pillLabel}>{crew ? 'Crew on the way' : 'Crew'}</span>
+          <div className={s.pillBody}>
+            <button id="crew-call" onPointerUp={e => { e.stopPropagation(); setCrew(true); setPill(false); }}>Call crew</button>
+            <button className={s.pillGhost} onPointerUp={e => { e.stopPropagation(); setPill(false); }}>Not now</button>
+          </div>
+        </div>
+        {crew && <div className={s.crew}>
+          <div className={s.crewStage}><CrewHolo /></div>
+          <div className={s.crewText}><b>Anna is on her way</b><span>Seat 1A · about 1 min</span>
+            <button id="crew-cancel" onClick={() => { setCrew(false); say('Call cancelled'); }}>Cancel</button></div>
+        </div>}
+        <button id="holo-full" className={s.fullBtn} onClick={toggleFull} aria-label="Full screen"><svg viewBox="0 0 24 24">{full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg></button>
         {flash && <div className={s.flash} key={flash}>{flash}</div>}
 
         {burst && <div className={`${s.burst} ${burst.toward ? s.toward : s.away}`} key={burst.key}>

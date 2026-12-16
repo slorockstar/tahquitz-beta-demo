@@ -134,3 +134,53 @@
   background: radial-gradient(circle at 35% 28%, rgba(255,255,255,.4), rgba(255,255,255,.06) 50%, rgba(0,175,203,.08));
   box-shadow: inset 0 1px 1px rgba(255,255,255,.6), inset 0 -4px 10px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.2), 0 6px 18px rgba(0,0,0,.4); transition: box-shadow .15s; }
 .dialCenter.dkLit { box-shadow: inset 0 1px 1px rgba(255,255,255,.6), 0 0 0 2px #00AFCB, 0 0 40px rgba(0,175,203,.7); }
+
+/* =========== v2: holographic iridescent =========== */
+.stage { background: radial-gradient(120% 60% at 50% 28%, #2a1a6e 0%, #0c1050 38%, #050a2c 70%, #02040f 100%); }
+.stage::before { content: ''; position: absolute; inset: -20%; pointer-events: none; opacity: .5; mix-blend-mode: screen;
+  background: conic-gradient(from 200deg at 50% 35%, rgba(0,175,203,.35), rgba(140,110,255,.3), rgba(255,140,220,.28), rgba(120,240,255,.3), rgba(0,175,203,.35));
+  filter: blur(60px); animation: iriSpin 24s linear infinite; }
+@keyframes iriSpin { to { rotate: 360deg; } }
+.wall { background-image: radial-gradient(circle, rgba(220,230,255,.6) 1px, transparent 1.6px), linear-gradient(160deg, rgba(0,175,203,.22), rgba(150,110,255,.18) 45%, rgba(255,140,220,.14) 75%, rgba(5,10,44,0)); }
+.wB { background-image: radial-gradient(circle, rgba(230,220,255,.75) 1px, transparent 1.6px), linear-gradient(0deg, rgba(160,120,255,.3), rgba(0,175,203,.12) 60%, rgba(5,10,44,0)); }
+.wBack { box-shadow: inset 0 0 90px rgba(170,130,255,.3), inset 0 0 30px rgba(0,175,203,.25); }
+.head span em { background: linear-gradient(90deg, #00AFCB, #a78bff, #ff8fd8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ringOn { background: radial-gradient(circle at 35% 30%, #ffffff, #b9e9ff 25%, #a78bff 60%, #ff8fd8 100%); box-shadow: 0 0 0 8px rgba(167,139,255,.2), 0 0 60px rgba(167,139,255,.6); }
+.dialGlass { box-shadow: inset 0 2px 1px rgba(255,255,255,.5), inset 0 -6px 18px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.2), 0 24px 50px -10px rgba(0,0,0,.7), 0 0 70px -10px rgba(167,139,255,.45); }
+.dialMill { background: repeating-radial-gradient(circle, rgba(255,255,255,.05) 0 1px, transparent 1px 4px), conic-gradient(from 0deg, rgba(0,175,203,.18), rgba(167,139,255,.16) 25%, rgba(255,143,216,.14) 50%, rgba(140,240,255,.16) 75%, rgba(0,175,203,.18)); }
+.dkLit { color: #fff !important; text-shadow: 0 0 10px #a78bff, 0 0 18px #00AFCB; }
+.dialCenter.dkLit { box-shadow: inset 0 1px 1px rgba(255,255,255,.6), 0 0 0 2px #a78bff, 0 0 40px rgba(167,139,255,.7); }
+.light span, .caption span { color: #d9d0ff; }
+.parts .partOn { background: linear-gradient(120deg, #00AFCB, #a78bff, #ff8fd8); color: #fff; }
+.globe { top: 14%; bottom: -4%; left: 0; right: 0; }
+
+/* device frame on desktop; fills the phone (and goes edge-to-edge in full screen) */
+@media (pointer: fine) { .stage { border: 12px solid #07080d; border-radius: 52px; box-shadow: 0 0 0 1px #2a2c38, 0 50px 120px -30px rgba(167,139,255,.45); } }
+.full { width: 100vw !important; height: 100dvh !important; aspect-ratio: auto !important; max-height: none; border: 0 !important; border-radius: 0 !important; }
+.fullBtn { position: absolute; left: 4%; top: 2.4%; z-index: 30; width: 38px; height: 38px; border-radius: 50%; border: 0; display: grid; place-items: center; color: #fff; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); touch-action: manipulation; }
+.fullBtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tiltBtn { left: auto; right: 4%; transform: none; top: 2.4%; background: linear-gradient(120deg, #00AFCB, #a78bff); color: #fff; }
+
+/* crew soft pill: stretches open like a pull-down, springy */
+.pill { position: absolute; left: 50%; top: 2.2%; z-index: 28; transform: translateX(-50%); width: 112px; height: 38px; border-radius: 22px; overflow: hidden; cursor: pointer; touch-action: none;
+  background: rgba(10,8,30,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2), 0 10px 30px -10px rgba(0,0,0,.6); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  transition: width .55s cubic-bezier(.3,1.5,.5,1), height .55s cubic-bezier(.3,1.5,.5,1), border-radius .5s, background .4s; }
+.pill::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: conic-gradient(from var(--a, 0deg), #00AFCB, #a78bff, #ff8fd8, #00AFCB); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .7; animation: iriSpin 6s linear infinite; }
+.pillDot { position: absolute; left: 14px; top: 13px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #a78bff 60%, #00AFCB); box-shadow: 0 0 12px #a78bff; animation: pillBreath 4.5s ease-in-out infinite; }
+@keyframes pillBreath { 50% { transform: scale(.75); box-shadow: 0 0 4px #a78bff; } }
+.pillLabel { position: absolute; left: 34px; top: 11px; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+.pillBody { position: absolute; left: 0; right: 0; top: 50px; display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; transform: translateY(-12px) scale(.96); transition: opacity .3s, transform .5s cubic-bezier(.3,1.4,.5,1); pointer-events: none; }
+.pillBody button { width: 78%; border: 0; border-radius: 999px; padding: 13px 0; font: 700 14px 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: .06em; color: #fff; background: linear-gradient(120deg, #00AFCB, #a78bff 55%, #ff8fd8); box-shadow: 0 10px 30px -8px rgba(167,139,255,.7); touch-action: manipulation; }
+.pillBody .pillGhost { background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); font-weight: 600; }
+.pillOpen { width: 72%; height: 168px; border-radius: 30px; background: rgba(10,8,30,.78); }
+.pillOpen .pillBody { opacity: 1; transform: none; pointer-events: auto; transition-delay: .12s; }
+.pillCalled { width: 190px; }
+.pillCalled .pillDot { background: radial-gradient(circle at 35% 30%, #fff, #ff8fd8 60%, #a78bff); animation-duration: 1.2s; }
+
+/* crew arriving: the hologram walks out of the portal */
+.crew { top: 0; height: 64%; background: radial-gradient(70% 60% at 50% 62%, rgba(167,139,255,.22), rgba(5,8,34,.88) 75%); display: block; }
+.crewStage { position: absolute; inset: 8% 0 18% 0; }
+.crewText { position: absolute; left: 0; right: 0; bottom: 3%; text-align: center; }
+.crewText b { display: block; font-size: 24px; font-weight: 300; }
+.crewText span { display: block; margin-top: 6px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; opacity: .7; }
+.crewText button { margin-top: 12px; border: 0; border-radius: 999px; padding: 9px 20px; font: 600 12px 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #fff; background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); touch-action: manipulation; }

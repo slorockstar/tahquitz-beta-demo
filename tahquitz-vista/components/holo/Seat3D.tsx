@@ -6,12 +6,13 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { iriMat } from './holoMat';
 
 export type SeatPart = 'headrest' | 'seatback' | 'seat' | 'footrest';
 export const PARTS: SeatPart[] = ['headrest', 'seatback', 'seat', 'footrest'];
 export type SeatPose = Record<SeatPart, number>; // each 0..1
 
-const TURQ = new THREE.Color('#00AFCB'), HOT = new THREE.Color('#ffffff');
+const TURQ = new THREE.Color('#b9a8ff'), HOT = new THREE.Color('#ffffff');
 
 const holoMat = (c: THREE.Color) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
@@ -43,7 +44,7 @@ export default function Seat3D({ pose, selected, tilt, onSelect }: { pose: SeatP
     const parts: Record<SeatPart, THREE.Mesh[]> = { headrest: [], seatback: [], seat: [], footrest: [] };
     const mats: THREE.ShaderMaterial[] = [];
     const add = (geo: THREE.BufferGeometry, parent: THREE.Object3D, part?: SeatPart, edgeA = 0.55) => {
-      const m = holoMat(TURQ); mats.push(m);
+      const m = iriMat({ base: 0.07, rim: 0.85 }); mats.push(m);
       const mesh = new THREE.Mesh(geo, m); parent.add(mesh);
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), new THREE.LineBasicMaterial({ color: TURQ, transparent: true, opacity: edgeA, blending: THREE.AdditiveBlending, depthWrite: false }));
       mesh.add(edges);
