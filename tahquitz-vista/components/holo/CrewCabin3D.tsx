@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createWindowScene, contactShadow, type Tilt } from './holo3d';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { buildSuite } from './suiteModel';
 
 export default function CrewCabin3D({ k, arrived, tilt }: { k: number; arrived: boolean; tilt: Tilt }) {
@@ -52,6 +53,30 @@ export default function CrewCabin3D({ k, arrived, tilt }: { k: number; arrived: 
     const legL = limb(-0.08, -0.2, 0.045, 0.32, 0.34, skin, skin), legR = limb(0.08, -0.2, 0.045, 0.32, 0.34, skin, skin);
     const armL = limb(-0.21, 0.56, 0.038, 0.24, 0.22, uni, skin), armR = limb(0.21, 0.56, 0.038, 0.24, 0.22, uni, skin);
     const cs = contactShadow(0.6, 0.6, 0.45); cs.position.y = 0.006; crew.add(cs);
+    // Anna: a photoscanned person (RenderPeople), walked procedurally on her own skeleton. The simple figure stands in until she loads.
+    type Rig = { bone: THREE.Bone; rest: THREE.Quaternion };
+    let anna: { root: THREE.Object3D; b: Record<string, Rig>; side: Record<string, number> } | null = null;
+    const tl = new THREE.TextureLoader();
+    const dif = tl.load('/holo/anna/anna_dif.jpg'); dif.colorSpace = THREE.SRGBColorSpace; dif.flipY = true;
+    const nrm = tl.load('/holo/anna/anna_norm.jpg');
+    new FBXLoader().load('/holo/anna/anna.fbx', obj => {
+      const mat = new THREE.MeshStandardMaterial({ map: dif, normalMap: nrm, roughness: 0.7 });
+      obj.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isMesh) { m.material = mat; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } });
+      const box = new THREE.Box3().setFromObject(obj); const h = box.max.y - box.min.y || 1; obj.scale.multiplyScalar(1.65 / h);
+      const box2 = new THREE.Box3().setFromObject(obj); obj.position.y -= box2.min.y;
+      crew.add(obj); hip.visible = false; obj.updateMatrixWorld(true);
+      const b: Record<string, Rig> = {}; const side: Record<string, number> = {};
+      const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert();
+      obj.traverse(o => { if ((o as THREE.Bone).isBone) { const bone = o as THREE.Bone; b[bone.name] = { bone, rest: bone.quaternion.clone() }; side[bone.name] = Math.sign(bone.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).x) || 1; } });
+      anna = { root: obj, b, side }; obj.userData.baseY = obj.position.y;
+    }, undefined, () => {});
+    // rotate a bone about an axis given in Anna's own space (x = right/left, y = up, z = forward)
+    const qa = new THREE.Quaternion(), qp = new THREE.Quaternion(), qr = new THREE.Quaternion(), ax = new THREE.Vector3();
+    const turn = (name: string, axis: THREE.Vector3, ang: number) => { if (!anna) return; const r = anna.b[name]; if (!r) return;
+      anna.root.getWorldQuaternion(qr); ax.copy(axis).applyQuaternion(qr);
+      (r.bone.parent as THREE.Object3D).getWorldQuaternion(qp); ax.applyQuaternion(qp.clone().invert());
+      qa.setFromAxisAngle(ax.normalize(), ang); r.bone.quaternion.copy(qa).multiply(r.rest); };
+    const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
     // path: galley → aisle → stops beside 1A, facing it
     const PATH = [new THREE.Vector3(0.0, 0, -1.75), new THREE.Vector3(-0.88, 0, -1.3), new THREE.Vector3(-0.88, 0, 0.45), new THREE.Vector3(-0.98, 0, 0.6)];
     const lens = PATH.slice(1).map((p, i) => p.distanceTo(PATH[i])), tot = lens.reduce((a, b) => a + b, 0);
@@ -68,6 +93,18 @@ export default function CrewCabin3D({ k, arrived, tilt }: { k: number; arrived: 
       legL.top.rotation.x = sw; legR.top.rotation.x = -sw; legL.kn.rotation.x = walking ? Math.max(0, -Math.sin(ph)) * 0.6 : 0; legR.kn.rotation.x = walking ? Math.max(0, Math.sin(ph)) * 0.6 : 0;
       armL.top.rotation.x = -sw * 0.7; armR.top.rotation.x = sw * 0.7; hip.position.y = 0.92 + (walking ? Math.abs(Math.cos(ph)) * 0.02 : 0);
       if (A) { armR.top.rotation.z = 0.25; armR.kn.rotation.x = -1.2; } // a small greeting gesture
+      if (anna) {
+        const S2 = anna.side; Object.values(anna.b).forEach(r => r.bone.quaternion.copy(r.rest));
+        // arms down from the A-pose, then swing; legs swing with a knee bend; a little torso counter-rotation
+        const armDown = 1.15;
+        turn('upperarm_l', Z, -S2['upperarm_l'] * armDown); turn("upperarm_r", Z, -S2["upperarm_r"] * armDown); anna.root.updateMatrixWorld(true);
+        if (walking) {
+          turn("upperleg_l", X, -sw * 0.9); turn("upperleg_r", X, sw * 0.9); anna.root.updateMatrixWorld(true);
+          turn('lowerleg_l', X, Math.max(0, Math.sin(ph)) * 0.9); turn('lowerleg_r', X, Math.max(0, -Math.sin(ph)) * 0.9);
+        }
+        if (A) { turn('lowerarm_r', X, -1.1); turn('head', X, 0.12); }
+        anna.root.position.y = anna.root.userData.baseY + (walking ? Math.abs(Math.cos(ph)) * 0.015 : 0);
+      }
       (ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + Math.sin(t * (A ? 8 : 2.5)) * 0.3;
       cabin.rotation.y = -0.35 + Math.sin(t * 0.15) * 0.03;
     });
