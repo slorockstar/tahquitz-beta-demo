@@ -59,7 +59,7 @@ export default function Lights3D({ levels, sel, tilt }: { levels: number[]; sel:
     const haloAt = [new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0, 0, -1.0), new THREE.Vector3(0.95, 0, 0.15)];
 
     // iridescent motes drifting in the light
-    const mp = new Float32Array(260 * 3); for (let i = 0; i < 260; i++) mp.set([(Math.random() - 0.5) * 4, Math.random() * 2.4, (Math.random() - 0.5) * 3], i * 3);
+    const mp = new Float32Array(260 * 3); for (let i = 0; i < 60; i++) mp.set([(Math.random() - 0.5) * 4, Math.random() * 2.4, (Math.random() - 0.5) * 3], i * 3);
     const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
     const motes = new THREE.Points(mg, new THREE.PointsMaterial({ size: 0.018, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true }));
     const mc = new Float32Array(260 * 3); const pal = ['#7fe3ff', '#a78bff', '#ff8fd8', '#ffe08a'].map(c => new THREE.Color(c)); for (let i = 0; i < 260; i++) { const c = pal[i % 4]; mc.set([c.r, c.g, c.b], i * 3); } mg.setAttribute('color', new THREE.BufferAttribute(mc, 3)); scene.add(motes);

@@ -187,8 +187,6 @@ export default function HandsetHolo() {
       <h1 className={s.srOnly}>Tahquitz Holo cabin screen</h1>
       <div className={`${s.stage} ${full ? s.full : ''}`} style={{ ['--hue' as any]: `${tilt.y * 4 + tilt.x * 3}deg`, ['--gx' as any]: `${50 + tilt.y * 1.2}%`, ['--gy' as any]: `${50 + tilt.x * 1.2}%` }}>
         <div className={s.blobs} style={{ transform: `translate3d(${-tilt.y * 0.6}px, ${-tilt.x * 0.6}px, 0)` }} aria-hidden><i /><i /><i /></div>
-        {/* iridescent bokeh spheres on three depth planes: far ones barely move, near ones swing with the tilt */}
-        <div className={s.depth} aria-hidden>{DEPTH.map((d, i) => <i key={i} style={{ left: `${d.x}%`, top: `${d.y}%`, width: d.r, height: d.r, filter: `blur(${d.b}px)`, animationDelay: `${-i * 1.7}s`, transform: `translate3d(${tilt.y * d.z}px, ${tilt.x * d.z}px, 0)` }} />)}</div>
         <div className={s.portal}>
           <div className={s.box} style={{ transform: `rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.2}deg)` }}>
             {dev && <><i className={`${s.wall} ${s.wBack}`} /><i className={`${s.wall} ${s.wL}`} /><i className={`${s.wall} ${s.wR}`} /><i className={`${s.wall} ${s.wT}`} /><i className={`${s.wall} ${s.wB}`} /></>}

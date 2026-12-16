@@ -324,3 +324,15 @@
 /* whole-screen holographic film: very faint, shifts with tilt, adds depth without texture */
 .stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 40; mix-blend-mode: soft-light; opacity: .35; border-radius: inherit;
   background: linear-gradient(calc(135deg + var(--hue, 0deg) * 1.5), rgba(127,227,255,.0) 20%, rgba(127,227,255,.25) 40%, rgba(167,139,255,.25) 52%, rgba(255,143,216,.22) 64%, rgba(255,143,216,0) 80%); }
+
+/* =========== v5: calmer — one iridescent accent, everything else quiet =========== */
+.depth, .stage::after { display: none; }
+.glassList::after, .glassChips button::after, .pill::after, .fullBtn::after, .crewInfo::after, .ringItem::after, .dialCenter::after { opacity: 0; }
+.ringOn::after, .chipOn::after { opacity: .7 !important; padding: 1px !important; }
+.dialGlass::after { opacity: .5; padding: 1px; }
+.dialGlass::before { opacity: .15; }
+.head b, .meta b { background: none; color: #fff; -webkit-background-clip: border-box; background-clip: border-box; }
+.coverGlare { opacity: .25; }
+.blobs i { opacity: .4; }
+.ringOn, .glassChips .chipOn { background: rgba(255,255,255,.92); }
+.rowOn { background: rgba(255,255,255,.14); }
