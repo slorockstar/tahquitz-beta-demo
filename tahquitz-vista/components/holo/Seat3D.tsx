@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { iriMat, tickMats } from './holoMat';
 
 export type SeatPart = 'headrest' | 'seatback' | 'seat' | 'footrest';
 export const PARTS: SeatPart[] = ['headrest', 'seatback', 'seat', 'footrest'];
@@ -40,7 +41,7 @@ export default function Seat3D({ pose, selected, tilt, onSelect }: { pose: SeatP
     const pod = new THREE.Group(); scene.add(pod);
     const parts: Record<SeatPart, THREE.Mesh[]> = { headrest: [], seatback: [], seat: [], footrest: [] };
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, part?: SeatPart) => {
-      const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; parent.add(m); if (part) { parts[part].push(m); m.userData.part = part; } return m; };
+      const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; parent.add(m); if (geo.type !== 'BoxGeometry') { const sheen = new THREE.Mesh(geo, iriMat({ base: 0, rim: 0.32, scan: false })); sheen.scale.setScalar(1.004); sheen.renderOrder = 2; m.add(sheen); } if (part) { parts[part].push(m); m.userData.part = part; } return m; };
     const rb = (w: number, h: number, d: number, rr = 0.05) => new RoundedBoxGeometry(w, h, d, 6, rr);
 
     // shell: a solid curved wall with a soft bevel (extruded arc), light line along its top edge
@@ -91,7 +92,7 @@ export default function Seat3D({ pose, selected, tilt, onSelect }: { pose: SeatP
     fit(); const ro = new ResizeObserver(fit); ro.observe(el);
     const loop = () => {
       const { pose: P, selected: S, tilt: T } = ext.current; const time = (performance.now() - t0) / 1000;
-      PARTS.forEach(k => { cur[k] += (P[k] - cur[k]) * 0.1; });
+      PARTS.forEach(k => { cur[k] += (P[k] - cur[k]) * 0.1; }); tickMats(pod, time);
       seatG.position.z = 0.05 + cur.seat * 0.22;
       backP.rotation.x = -(0.2 + cur.seatback * 1.2);
       headP.rotation.x = 0.35 - cur.headrest * 0.7;

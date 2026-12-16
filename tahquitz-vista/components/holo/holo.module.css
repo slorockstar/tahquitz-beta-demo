@@ -283,3 +283,44 @@
 .pillBody button { background: rgba(255,255,255,.9); color: #0b1240; box-shadow: none; }
 .pillBody .pillGhost { color: #fff; }
 .tiltBtn { background: rgba(255,255,255,.9); color: #0b1240; }
+
+/* =========== v4: holographic iridescent depth (moves with tilt via --hue / --gx / --gy) =========== */
+.depth { position: absolute; inset: 0; pointer-events: none; }
+.depth i { position: absolute; border-radius: 50%; transition: transform .35s ease-out; opacity: .75; mix-blend-mode: screen;
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.95), rgba(255,255,255,0) 30%),
+              conic-gradient(from calc(var(--hue, 0deg) + 20deg), #7fe3ff, #a78bff, #ff8fd8, #ffe08a, #7fe3ff);
+  -webkit-mask: radial-gradient(circle, #000 60%, transparent 71%); mask: radial-gradient(circle, #000 60%, transparent 71%);
+  animation: floaty 14s ease-in-out infinite alternate; }
+@keyframes floaty { to { translate: 0 -14px; } }
+
+/* thin iridescent rims on every glass surface; the colours slide as you tilt */
+.glassList, .glassChips button, .pill, .fullBtn, .crewInfo, .ringItem, .dialGlass, .dialCenter { position: relative; }
+.glassList::after, .glassChips button::after, .pill::after, .fullBtn::after, .crewInfo::after, .ringItem::after, .dialGlass::after, .dialCenter::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: conic-gradient(from var(--hue, 0deg), rgba(127,227,255,.9), rgba(167,139,255,.9), rgba(255,143,216,.85), rgba(255,224,138,.8), rgba(127,227,255,.9));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .55; }
+.dialGlass::after { padding: 1.5px; opacity: .8; }
+/* a faint holographic sheen inside the dial that follows the light */
+.dialGlass::before { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; opacity: .35;
+  background: radial-gradient(60% 60% at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,.25), transparent 60%),
+              conic-gradient(from calc(var(--hue, 0deg) * 2), rgba(127,227,255,.25), rgba(167,139,255,.22), rgba(255,143,216,.2), rgba(127,227,255,.25)); }
+.dialCenter { background: radial-gradient(80% 80% at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,.28), rgba(255,255,255,.1) 60%); }
+
+/* headline numbers carry a holographic foil */
+.head b, .meta b { background: linear-gradient(100deg, #fff 20%, #bfefff calc(30% + var(--hue, 0deg) * .6), #d8c8ff calc(50% + var(--hue, 0deg) * .6), #ffd1ef calc(70% + var(--hue, 0deg) * .6), #fff 90%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* album / poster foil: a rainbow sheen sweeps over the cover as the phone tilts */
+.coverGlare { mix-blend-mode: color-dodge; opacity: .5; background:
+  radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255,255,255,.45), transparent 40%),
+  linear-gradient(calc(115deg + var(--hue, 0deg)), transparent 25%, rgba(127,227,255,.35) 38%, rgba(167,139,255,.35) 48%, rgba(255,143,216,.32) 58%, transparent 72%); background-size: 100% 100%; }
+
+/* selected things glow iridescent rather than flat white */
+.ringOn { background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(220,240,255,.92) 40%, rgba(232,220,255,.92) 70%, rgba(255,224,244,.92)); }
+.ringOn::after, .chipOn::after { opacity: 1 !important; padding: 1.5px !important; }
+.glassChips .chipOn { background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(225,240,255,.92), rgba(240,226,255,.92)); }
+.rowOn { background: linear-gradient(90deg, rgba(127,227,255,.16), rgba(167,139,255,.16), rgba(255,143,216,.12)); }
+
+/* whole-screen holographic film: very faint, shifts with tilt, adds depth without texture */
+.stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 40; mix-blend-mode: soft-light; opacity: .35; border-radius: inherit;
+  background: linear-gradient(calc(135deg + var(--hue, 0deg) * 1.5), rgba(127,227,255,.0) 20%, rgba(127,227,255,.25) 40%, rgba(167,139,255,.25) 52%, rgba(255,143,216,.22) 64%, rgba(255,143,216,0) 80%); }

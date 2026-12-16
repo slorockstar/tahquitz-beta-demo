@@ -58,6 +58,11 @@ export default function Lights3D({ levels, sel, tilt }: { levels: number[]; sel:
     const targets = [new THREE.Vector3(-0.2, 0.9, 0.2), new THREE.Vector3(0, 1.3, -1.2), new THREE.Vector3(0.9, 0.8, 0.1)];
     const haloAt = [new THREE.Vector3(0, 0, 0.35), new THREE.Vector3(0, 0, -1.0), new THREE.Vector3(0.95, 0, 0.15)];
 
+    // iridescent motes drifting in the light
+    const mp = new Float32Array(260 * 3); for (let i = 0; i < 260; i++) mp.set([(Math.random() - 0.5) * 4, Math.random() * 2.4, (Math.random() - 0.5) * 3], i * 3);
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
+    const motes = new THREE.Points(mg, new THREE.PointsMaterial({ size: 0.018, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, vertexColors: true }));
+    const mc = new Float32Array(260 * 3); const pal = ['#7fe3ff', '#a78bff', '#ff8fd8', '#ffe08a'].map(c => new THREE.Color(c)); for (let i = 0; i < 260; i++) { const c = pal[i % 4]; mc.set([c.r, c.g, c.b], i * 3); } mg.setAttribute('color', new THREE.BufferAttribute(mc, 3)); scene.add(motes);
     const fit = () => { const w = el.clientWidth, h = el.clientHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el);
     const cur = [0, 0, 0], look = targets[0].clone(); let raf = 0; const t0 = performance.now();
@@ -68,7 +73,7 @@ export default function Lights3D({ levels, sel, tilt }: { levels: number[]; sel:
       amb.intensity = cur[1] * 14; strip.material.emissiveIntensity = 0.2 + cur[1] * 4; strip.material.emissive.copy(OFF).lerp(WARM, Math.min(1, cur[1] * 1.4));
       table.intensity = cur[2] * 6; globe.material.emissiveIntensity = cur[2] * 4; globe.material.emissive.copy(OFF).lerp(WARM, cur[2]);
       fill.intensity = 0.12 + (cur[0] + cur[1] + cur[2]) * 0.05;
-      halo.position.lerp(haloAt[S], 0.12); (halo.material as THREE.MeshBasicMaterial).opacity = 0.35 + Math.sin(t * 2.5) * 0.2;
+      halo.position.lerp(haloAt[S], 0.12); motes.rotation.y = t * 0.03; motes.position.y = Math.sin(t * 0.4) * 0.05; (halo.material as THREE.MeshBasicMaterial).opacity = 0.35 + Math.sin(t * 2.5) * 0.2;
       look.lerp(targets[S], 0.06);
       const az = 0.5 + (S - 1) * 0.35 + T.y * 0.015 + Math.sin(t * 0.25) * 0.03, el2 = 0.32 + T.x * 0.008;
       cam.position.set(look.x + Math.sin(az) * 3.6, 0.9 + Math.sin(el2) * 3.0, look.z + Math.cos(az) * 3.6); cam.lookAt(look);
