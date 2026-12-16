@@ -336,3 +336,49 @@
 .blobs i { opacity: .4; }
 .ringOn, .glassChips .chipOn { background: rgba(255,255,255,.92); }
 .rowOn { background: rgba(255,255,255,.14); }
+
+/* =========== v6: full-screen 3D window + stronger iOS glass, minimal UI =========== */
+.scene { position: absolute; inset: 0; z-index: 2; transition: transform .6s cubic-bezier(.2,.9,.3,1), filter .6s, opacity .6s; }
+.scene.recede { transform: scale(.92); filter: blur(6px) saturate(.8); opacity: .55; }
+.portal { display: none; }
+
+/* glass: brighter frost, crisp hairline, top highlight, soft lift */
+.glassList, .pill, .fullBtn, .crewCard, .ringItem, .label, .info, .flash, .tiltBtn {
+  background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.08)) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(2) brightness(1.08); backdrop-filter: blur(30px) saturate(2) brightness(1.08);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.45), inset 0 1px 0 rgba(255,255,255,.5), 0 20px 40px -18px rgba(0,0,0,.55) !important; color: #fff; }
+.dialGlass { background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.05)); -webkit-backdrop-filter: blur(30px) saturate(2) brightness(1.08); backdrop-filter: blur(30px) saturate(2) brightness(1.08);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.5), inset 0 1.5px 0 rgba(255,255,255,.45), 0 30px 60px -20px rgba(0,0,0,.6); }
+.dialCenter { background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,.1)); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.55), inset 0 1px 0 rgba(255,255,255,.6), 0 8px 20px -6px rgba(0,0,0,.45); }
+
+/* top label: one small capsule */
+.label { position: absolute; left: 50%; top: 8.4%; transform: translateX(-50%); z-index: 10; padding: 7px 16px 8px; border-radius: 999px; text-align: center; white-space: nowrap; animation: fade .4s both; pointer-events: none; }
+.label span { display: block; font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
+.label b { display: block; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+
+/* media info: one glass card between the covers and the dial */
+.info { position: absolute; left: 7%; right: 7%; top: 45%; z-index: 10; border-radius: 22px; padding: 12px 14px; transition: top .5s cubic-bezier(.3,1.2,.4,1); animation: fade .4s both; }
+.infoOpen { top: 40%; }
+.infoMeta { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+.info p { margin: 6px 0 0; font-size: 13px; line-height: 1.35; opacity: .9; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.infoCast { margin-top: 6px; font-size: 12px; opacity: .6; }
+.playRow { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.playBtn { padding: 7px 16px; border-radius: 999px; background: rgba(255,255,255,.92); color: #0b1240; font-size: 13px; font-weight: 700; }
+.bar { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.25); overflow: hidden; }
+.bar b { display: block; height: 100%; width: 0; background: #fff; animation: barGo 90s linear forwards; }
+@keyframes barGo { to { width: 100%; } }
+.info .row { padding: 6px 4px; }
+
+/* ring of glass spheres */
+.ring { top: 40%; z-index: 12; }
+.ringItem { left: -36px; top: -36px; width: 72px; height: 72px; }
+
+/* crew: the 3D cabin fills the screen */
+.crewView { position: absolute; inset: 0; z-index: 15; background: radial-gradient(80% 60% at 50% 40%, rgba(12,20,70,.6), rgba(4,7,26,.92)); animation: fade .4s both; }
+.crewCard { position: absolute; left: 6%; right: 6%; top: 48%; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 22px; }
+.crewCard > div:nth-child(2) { flex: 1; }
+.crewCard b { display: block; font-size: 15px; font-weight: 600; }
+.crewCard span { display: block; margin-top: 2px; font-size: 12px; opacity: .65; }
+.crewCard button { border: 0; border-radius: 999px; padding: 9px 14px; font: 600 13px 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #fff; background: rgba(255,255,255,.18); touch-action: manipulation; }
+.hint { z-index: 20; }

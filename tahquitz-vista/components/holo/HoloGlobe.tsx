@@ -9,6 +9,7 @@ import { feature } from 'topojson-client';
 import { geoContains, geoInterpolate } from 'd3-geo';
 import land110 from 'world-atlas/land-110m.json';
 import { iriMat, IRI_FN, tickMats } from './holoMat';
+import { offAxis } from './holo3d';
 
 type LL = [number, number];
 const D = Math.PI / 180;
@@ -33,11 +34,12 @@ export default function HoloGlobe({ from, to, progress, zoom, tilt, onZoom }: { 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
     el.appendChild(renderer.domElement); renderer.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:none';
     const scene = new THREE.Scene(); const cam = new THREE.PerspectiveCamera(36, 1, 0.01, 50);
-    const world = new THREE.Group(); scene.add(world);
+    const holder = new THREE.Group(); scene.add(holder); holder.scale.setScalar(0.5);
+    const world = new THREE.Group(); holder.add(world);
 
     // glass shell + soft inner core
     world.add(new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), iriMat({ base: 0.03, rim: 0.75 })));
-    const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.08, 64, 48), iriMat({ base: 0.0, rim: 0.35, scan: false })); scene.add(atmo);
+    const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.08, 64, 48), iriMat({ base: 0.0, rim: 0.35, scan: false })); holder.add(atmo);
 
     // continents as dots (iridescent by latitude + view)
     const lp = landPoints(); const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(lp, 3));
@@ -71,7 +73,7 @@ export default function HoloGlobe({ from, to, progress, zoom, tilt, onZoom }: { 
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); halo.scale.setScalar(0.22); world.add(halo);
 
     // orbit rings
-    const rings = new THREE.Group(); scene.add(rings);
+    const rings = new THREE.Group(); holder.add(rings);
     [[1.32, 0.35, 0.2], [1.5, -0.5, 0.9], [1.7, 0.15, -0.6]].forEach(([r, rx, rz], i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0025, 6, 200), iriMat({ base: 0.5, rim: 0.4, scan: false })); m.rotation.set(Math.PI / 2 + rx, 0, rz); m.userData.s = 0.04 + i * 0.02; rings.add(m); });
     // star motes
     const sp = new Float32Array(500 * 3); for (let i = 0; i < 500; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(3 + Math.random() * 6); sp.set([v.x, v.y, v.z], i * 3); }
@@ -79,7 +81,7 @@ export default function HoloGlobe({ from, to, progress, zoom, tilt, onZoom }: { 
     scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: '#cfe8ff', size: 0.02, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false })));
 
     // ---------- camera + interaction ----------
-    const fit = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dotMat.uniforms.uPx.value = h / 300 * Math.min(2, devicePixelRatio || 1); };
+    let hw = 0.5625; const fit = () => { const w = el.clientWidth, h = el.clientHeight; hw = w / h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dotMat.uniforms.uPx.value = h / 300 * Math.min(2, devicePixelRatio || 1); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el);
     const off = { x: 0, y: 0 }; let idle = 0, raf = 0, curZ = 1; const t0 = performance.now();
     const loop = () => {
@@ -91,7 +93,7 @@ export default function HoloGlobe({ from, to, progress, zoom, tilt, onZoom }: { 
       world.rotation.order = 'XYZ'; world.rotation.y = -pl[0] * D + off.x + T.y * 0.012; world.rotation.x = pl[1] * D + off.y + T.x * 0.01 - 0.25;
       rings.children.forEach(r => { r.rotation.z += (r.userData.s as number) * 0.01; });
       curZ += (Z - curZ) * 0.1;
-      const dist = 1.18 + 2.7 * (3.5 - curZ) / 2.5; cam.position.set(T.y * 0.004, 0.05 + T.x * 0.003, dist); cam.lookAt(0, curZ > 2.5 ? 0.15 * (curZ - 2.5) : 0, 0);
+      const zk = (curZ - 1) / 2.5; holder.position.set(0, 0.32 * (1 - zk), -0.3 + zk * 1.75); offAxis(cam, hw, 1, T);
       renderer.render(scene, cam); raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);

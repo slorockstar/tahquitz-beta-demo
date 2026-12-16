@@ -1,20 +1,22 @@
 'use client';
 // Holo — the cabin screen. A 1080×1920 vertical screen with a round glass dial fused over it.
-// Clean iOS-style glass UI floating over a soft iridescent backdrop; the phone's tilt adds real depth (parallax + 3D scenes).
-// Modules: Home (3D holo globe LAX→HAM → Google map down to CCH), Video, Audio, Lights, Seat, plus live Crew Call.
-// Add ?dev to the URL to see the 3D depth box used for layout.
+// Every module is a real 3D scene filling the whole screen (behind the dial too). The screen acts as a window:
+// tilt the phone and objects shift in depth behind and in front of the glass. Touch is one simple vocabulary:
+//   tap = choose · swipe sideways = next / previous · drag up-down = adjust · pinch (globe) = zoom.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { geoInterpolate } from 'd3-geo';
 import s from './holo.module.css';
 import Dial, { type DialEvent } from './Dial';
-import Media, { makeTracks, type MediaItem } from './Media';
+import { makeTracks } from './Media';
 import HoloMap from './HoloMap';
-import CrewLive, { useCrewClock } from './CrewLive';
-import { PARTS, type SeatPart, type SeatPose } from './Seat3D';
+import { useCrewClock } from './CrewLive';
+import { PARTS, type SeatPart, type SeatPose } from './suiteModel';
 const Seat3D = dynamic(() => import('./Seat3D'), { ssr: false });
 const HoloGlobe = dynamic(() => import('./HoloGlobe'), { ssr: false });
 const Lights3D = dynamic(() => import('./Lights3D'), { ssr: false });
+const Media3D = dynamic(() => import('./Media3D'), { ssr: false });
+const CrewCabin3D = dynamic(() => import('./CrewCabin3D'), { ssr: false });
 
 type Screen = 'home' | 'video' | 'audio' | 'lights' | 'seat';
 const RING: { id: Screen | 'crew'; label: string }[] = [
@@ -30,18 +32,19 @@ const ICON: Record<string, React.ReactNode> = {
   crew: <><circle cx="12" cy="9" r="3.2" /><path d="M5.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" /></>,
 };
 
-const LAX = { ll: [-118.41, 33.94] as [number, number], label: 'LAX' };
-const HAM = { ll: [9.99, 53.63] as [number, number], label: 'HAM' };
+const LAX = { ll: [-118.41, 33.94] as [number, number] };
+const HAM = { ll: [9.99, 53.63] as [number, number] };
 const PROGRESS = 0.38, FLIGHT_MIN = 11 * 60 + 5;
 const PLANE = (() => { const [lng, lat] = geoInterpolate(LAX.ll, HAM.ll)(PROGRESS); return { lat, lng }; })();
 
 const t = (f: string) => f.replace(/\.(jpg|png)$/, '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 const ARTISTS = ['Nova Lane', 'The Meridians', 'Ines Okafor', 'Kai Sorensen', 'Lumen Choir', 'Arlo & June', 'Mira Vale', 'Second Coast'];
-const AUDIO: MediaItem[] = ['afterimage', 'blue_note_skies', 'golden_hour_club', 'midnight_bloom', 'moonlit_sonatas', 'neon_tokyo', 'northern_lights_express', 'polar_night', 'rain_on_lisbon', 'satellite_love', 'slow_orbit', 'tidal_hearts']
+const AUDIO = ['afterimage', 'blue_note_skies', 'golden_hour_club', 'midnight_bloom', 'moonlit_sonatas', 'neon_tokyo', 'northern_lights_express', 'polar_night', 'rain_on_lisbon', 'satellite_love', 'slow_orbit', 'tidal_hearts']
   .map((f, i) => ({ title: t(f), sub: ARTISTS[i % ARTISTS.length], art: `/handset/basic/${f}.jpg`, tracks: makeTracks(i + 3, 8 + (i % 5)) }));
-const VIDEO: MediaItem[] = [...['deep_blue_tv', 'harbor_lights', 'last_light', 'midnight_altitude', 'neon_meridian', 'still_waters', 'velvet_horizon'].map(f => ({ f: `/handset/${f}.jpg`, n: f })),
-  ...['action', 'drama', 'scifi'].map(f => ({ f: `/assets/poster_${f}.png`, n: f }))]
-  .map((x, i) => ({ title: t(x.n), sub: ['Film · 1h 52m', 'Series · Season 1', 'Film · 2h 04m', 'Documentary · 58m'][i % 4], art: x.f, tracks: makeTracks(i + 11, 6 + (i % 4), true) }));
+type Film = { title: string; art: string; series: boolean; year: number; rating: string; len: string; genre: string; blurb: string; cast: string; eps: { name: string; len: string }[] };
+const BLURBS = ['A night pilot and a stranded scientist race the dawn across a frozen sea.', 'Three sisters reopen their late father’s harbour bar — and its secrets.', 'When the last lighthouse goes dark, a keeper must choose who to save.', 'An engineer finds a signal hidden in the static of a dying satellite.', 'Neon, rain and one last job in a city that never lands.', 'A quiet lake town, a missing boat, and a summer nobody forgot.', 'A love story told across twelve flights and twelve years.'];
+const VIDEO: Film[] = [...['deep_blue_tv', 'harbor_lights', 'last_light', 'midnight_altitude', 'neon_meridian', 'still_waters', 'velvet_horizon'].map(f => ({ f: `/handset/${f}.jpg`, n: f })), ...['action', 'drama', 'scifi'].map(f => ({ f: `/assets/poster_${f}.png`, n: f }))]
+  .map((x, i) => ({ title: t(x.n), art: x.f, series: i % 3 === 1, year: 2021 + (i % 5), rating: ['PG-13', '12', 'PG', '16'][i % 4], len: ['1h 52m', '2h 04m', '1h 38m', '2h 11m'][i % 4], genre: ['Thriller', 'Drama', 'Sci-Fi', 'Romance', 'Mystery'][i % 5], blurb: BLURBS[i % BLURBS.length], cast: ['Ana Ruiz, Tom Hale', 'Lena Vogt, Idris Cole', 'Mia Chen, Jonas Berg'][i % 3], eps: makeTracks(i + 11, 8, true) }));
 
 const LIGHTS = ['Reading', 'Ambient', 'Table'];
 const PRESETS: { name: string; pose: SeatPose }[] = [
@@ -49,23 +52,21 @@ const PRESETS: { name: string; pose: SeatPose }[] = [
   { name: 'Lounge', pose: { headrest: 0.65, seatback: 0.45, seat: 0.4, footrest: 0.55 } },
   { name: 'Bed', pose: { headrest: 0.5, seatback: 1, seat: 1, footrest: 1 } },
 ];
-const PART_LABEL: Record<SeatPart, string> = { headrest: 'Headrest', seatback: 'Seatback', seat: 'Seat', footrest: 'Footrest' };
+const PART_LABEL: Record<SeatPart, string> = { headrest: 'Headrest', seatback: 'Recline', seat: 'Seat', footrest: 'Footrest' };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-// transition burst — every one is different: count, size, colours, origin and depth direction
 const PAL = ['#00AFCB', '#a78bff', '#ff8fd8', '#7fe3ff', '#ffffff', '#3b49c9'];
 type Orb = { x0: number; y0: number; x1: number; y1: number; s: number; d: number; c: string };
 const makeBurst = () => {
   const toward = Math.random() < 0.5, fromDial = Math.random() < 0.55;
   const ox = fromDial ? 50 : 20 + Math.random() * 60, oy = fromDial ? 78 : 20 + Math.random() * 50;
-  const n = 5 + Math.floor(Math.random() * 8);
+  const n = 4 + Math.floor(Math.random() * 5);
   const orbs: Orb[] = Array.from({ length: n }, (_, i) => { const a = Math.random() * Math.PI * 2, r = 10 + Math.random() * 45;
-    return { x0: ox + (Math.random() - 0.5) * 8, y0: oy + (Math.random() - 0.5) * 8, x1: ox + Math.cos(a) * r, y1: oy + Math.sin(a) * r * 0.8, s: 90 + Math.random() * 260, d: i * (20 + Math.random() * 30), c: PAL[Math.floor(Math.random() * PAL.length)] }; });
+    return { x0: ox + (Math.random() - 0.5) * 8, y0: oy + (Math.random() - 0.5) * 8, x1: ox + Math.cos(a) * r, y1: oy + Math.sin(a) * r * 0.8, s: 90 + Math.random() * 240, d: i * (20 + Math.random() * 30), c: PAL[Math.floor(Math.random() * PAL.length)] }; });
   return { key: Date.now(), toward, orbs, enter: ['enterA', 'enterB', 'enterC'][Math.floor(Math.random() * 3)] };
 };
 
-type MediaState = { idx: number; list: boolean; track: number; playing: number | null };
-const DEPTH = Array.from({ length: 16 }, (_, i) => { const z = [0.15, 0.6, 1.4][i % 3]; return { x: (i * 37 + 11) % 100, y: (i * 53 + 7) % 92, r: z > 1 ? 40 + (i % 4) * 18 : z > 0.5 ? 14 + (i % 3) * 6 : 4 + (i % 3) * 2, b: z > 1 ? 6 : z > 0.5 ? 1.5 : 0, z }; });
+type MediaState = { idx: number; open: boolean; track: number; playing: number | null };
 
 export default function HandsetHolo() {
   const [screen, setScreen] = useState<Screen>('home');
@@ -76,10 +77,8 @@ export default function HandsetHolo() {
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [motionOk, setMotionOk] = useState(false);
   const [touch, setTouch] = useState(false);
-  const [dev, setDev] = useState(false);
   const [full, setFull] = useState(false);
   const toggleFull = async () => { const on = !full; setFull(on); try { if (on) await document.documentElement.requestFullscreen?.(); else if (document.fullscreenElement) await document.exitFullscreen(); } catch {} };
-  // crew: live activity
   const [crewAt, setCrewAt] = useState<number | null>(null);
   const [crewOpen, setCrewOpen] = useState(false);
   const [pill, setPill] = useState(false);
@@ -87,23 +86,18 @@ export default function HandsetHolo() {
   const clock = useCrewClock(crewAt);
   const callCrew = () => { setCrewAt(Date.now()); setCrewOpen(true); setPill(false); setMenu(false); try { navigator.vibrate?.([20, 40, 20]); } catch {} };
   const endCrew = () => { setCrewAt(null); setCrewOpen(false); };
-  // home
   const [zoom, setZoom] = useState(1);
   const [mapOn, setMapOn] = useState(false);
   const [nudge, setNudge] = useState({ n: 0, k: 0 });
   const [globeKey, setGlobeKey] = useState(0);
-  // media
-  const [video, setVideo] = useState<MediaState>({ idx: 2, list: false, track: 0, playing: null });
-  const [audio, setAudio] = useState<MediaState>({ idx: 4, list: false, track: 0, playing: null });
-  // lights
+  const [video, setVideo] = useState<MediaState>({ idx: 2, open: false, track: 0, playing: null });
+  const [audio, setAudio] = useState<MediaState>({ idx: 4, open: false, track: 0, playing: null });
   const [lSel, setLSel] = useState(0); const [levels, setLevels] = useState([0.8, 0.35, 0.55]); const last = useRef([0.8, 0.35, 0.55]);
-  // seat
   const [part, setPart] = useState<SeatPart>('seatback'); const [pose, setPose] = useState<SeatPose>(PRESETS[0].pose); const [preset, setPreset] = useState(0);
   const [flash, setFlash] = useState<string | null>(null);
   const flashT = useRef<any>(null);
   const say = (m: string) => { setFlash(m); clearTimeout(flashT.current); flashT.current = setTimeout(() => setFlash(null), 1200); };
 
-  // gyroscope (iOS needs a tap to grant it), mouse on desktop
   const base = useRef<{ x: number; y: number } | null>(null);
   const asked = useRef(false);
   const askMotion = () => {
@@ -112,7 +106,7 @@ export default function HandsetHolo() {
     DO.requestPermission().then((r: string) => { if (r === 'granted') { asked.current = true; base.current = null; setMotionOk(true); } }).catch(() => {});
   };
   useEffect(() => {
-    setTouch(matchMedia('(pointer: coarse)').matches); setDev(new URLSearchParams(location.search).has('dev'));
+    setTouch(matchMedia('(pointer: coarse)').matches);
     const ori = (e: DeviceOrientationEvent) => { if (e.beta == null) return; setMotionOk(true); const raw = { x: e.beta ?? 0, y: e.gamma ?? 0 }; if (!base.current) base.current = raw; setTilt({ x: clamp(raw.x - base.current.x, -35, 35), y: clamp(raw.y - base.current.y, -45, 45) }); };
     const mouse = (e: MouseEvent) => setTilt({ x: (e.clientY / innerHeight - 0.5) * 24, y: (e.clientX / innerWidth - 0.5) * 36 });
     addEventListener('deviceorientation', ori); addEventListener('mousemove', mouse);
@@ -126,24 +120,30 @@ export default function HandsetHolo() {
     setTimeout(() => setBurst(x => (x?.key === b.key ? null : x)), 1300);
   }, [screen]);
 
-  const media = screen === 'video' ? { st: video, set: setVideo, items: VIDEO } : screen === 'audio' ? { st: audio, set: setAudio, items: AUDIO } : null;
+  const isMedia = screen === 'video' || screen === 'audio';
+  const mSet = screen === 'video' ? setVideo : setAudio;
+  const mLen = screen === 'video' ? VIDEO.length : AUDIO.length;
+  const listLen = (m: MediaState) => (screen === 'video' ? VIDEO[m.idx].eps.length : AUDIO[m.idx].tracks.length);
+  const hasList = (m: MediaState) => screen === 'audio' || VIDEO[m.idx].series;
+  const stepItem = (d: number) => mSet(m => ({ ...m, idx: clamp(m.idx + d, 0, mLen - 1), open: false, track: 0 }));
+  const adjust = (d: number) => {
+    if (screen === 'lights') setLevels(L => L.map((v, i) => (i === lSel ? clamp(v + d, 0, 1) : v)));
+    if (screen === 'seat') setPose(P => ({ ...P, [part]: clamp(P[part] + d, 0, 1) }));
+  };
 
   const onTurn = (n: number) => {
     if (menu) { setRing(r => (r + n + RING.length * 10) % RING.length); return; }
-    if (screen === 'home') {
-      if (mapOn) { setNudge(v => ({ n, k: v.k + 1 })); return; }
-      setZoom(z => { const nz = clamp(z + n * 0.12, 1, 3.5); if (nz >= 3.5) setMapOn(true); return nz; });
-    }
-    if (media) media.set(m => m.list ? { ...m, track: clamp(m.track + n, 0, media.items[m.idx].tracks.length - 1) } : { ...m, idx: clamp(m.idx + n, 0, media.items.length - 1), track: 0 });
-    if (screen === 'lights') setLevels(L => L.map((v, i) => (i === lSel ? clamp(v + n * 0.05, 0, 1) : v)));
-    if (screen === 'seat') setPose(P => ({ ...P, [part]: clamp(P[part] + n * 0.05, 0, 1) }));
+    if (screen === 'home') { if (mapOn) { setNudge(v => ({ n, k: v.k + 1 })); return; } setZoom(z => { const nz = clamp(z + n * 0.12, 1, 3.5); if (nz >= 3.5) setMapOn(true); return nz; }); }
+    if (isMedia) mSet(m => (m.open && hasList(m) ? { ...m, track: clamp(m.track + n, 0, listLen(m) - 1) } : { ...m, idx: clamp(m.idx + n, 0, mLen - 1), open: false, track: 0 }));
+    if (screen === 'lights' || screen === 'seat') adjust(n * 0.05);
   };
+  const openMedia = () => mSet(m => (!m.open ? { ...m, open: true } : { ...m, playing: m.playing === m.track ? null : m.track }));
   const onPress = (e: DialEvent) => {
     if (e === 'crew') { crewAt ? endCrew() : callCrew(); return; }
     if (crewOpen && (e === 'center' || e === 'menu')) { setCrewOpen(false); return; }
     if (e === 'menu') {
       if (mapOn) { setMapOn(false); setZoom(3); setGlobeKey(k => k + 1); return; }
-      if (media?.st.list) { media.set(m => ({ ...m, list: false })); return; }
+      if (isMedia && (screen === 'video' ? video : audio).open) { mSet(m => ({ ...m, open: false })); return; }
       setMenu(m => !m); setRing(Math.max(0, RING.findIndex(r => r.id === screen))); return;
     }
     if (menu) {
@@ -153,12 +153,7 @@ export default function HandsetHolo() {
       return;
     }
     const nav = e === 'prev' ? -1 : e === 'next' ? 1 : 0;
-    if (media) {
-      if (nav) media.set(m => ({ ...m, idx: clamp(m.idx + nav, 0, media.items.length - 1), list: false, track: 0 }));
-      if (e === 'center') media.set(m => m.list ? { ...m, playing: m.playing === m.track ? null : m.track } : { ...m, list: true });
-      if (e === 'play') media.set(m => ({ ...m, playing: m.playing == null ? m.track : null }));
-      return;
-    }
+    if (isMedia) { if (nav) stepItem(nav); if (e === 'center') openMedia(); if (e === 'play') mSet(m => ({ ...m, open: true, playing: m.playing == null ? m.track : null })); return; }
     switch (screen) {
       case 'home': if (e === 'center') { setZoom(3.5); setMapOn(true); } break;
       case 'lights':
@@ -173,59 +168,78 @@ export default function HandsetHolo() {
   };
 
   const left = Math.round(FLIGHT_MIN * (1 - PROGRESS));
-  const mediaHint = (m: MediaState) => (m.list ? 'Turn for tracks · centre to play · MENU back' : 'Turn to browse · centre for tracks');
-  const hint: Record<Screen, string> = {
-    home: mapOn ? 'Turn to zoom · MENU for globe' : 'Turn the dial to fly in',
-    video: mediaHint(video), audio: mediaHint(audio),
-    lights: '⏮ ⏭ choose · turn to dim · centre on/off',
-    seat: 'Tap a part · turn to adjust · centre presets',
+  const m = screen === 'video' ? video : audio;
+  const label: Record<Screen, [string, string]> = {
+    home: ['LAX → HAM', `${Math.floor(left / 60)}h ${String(left % 60).padStart(2, '0')}m left`],
+    video: ['Video', VIDEO[video.idx].title], audio: ['Audio', AUDIO[audio.idx].title],
+    lights: [LIGHTS[lSel], `${Math.round(levels[lSel] * 100)}%`],
+    seat: [PART_LABEL[part], `${Math.round(pose[part] * 100)}%`],
   };
-  const par = { transform: `translate3d(${tilt.y * 0.25}px, ${tilt.x * 0.25}px, 0)` }; // gentle parallax for glass UI
+  const gestureHint: Record<Screen, string> = {
+    home: mapOn ? 'Pinch or turn to zoom' : 'Pinch or turn to fly in',
+    video: m.open ? 'Centre to play' : 'Swipe · tap to open', audio: m.open ? 'Turn for tracks · centre to play' : 'Swipe · tap to open',
+    lights: 'Tap a light · drag up or down', seat: 'Touch a part · drag up or down',
+  };
+
+  const film = VIDEO[video.idx], alb = AUDIO[audio.idx];
+  const rows = screen === 'audio' ? alb.tracks : film.eps;
+  const first = Math.max(0, Math.min(rows.length - 4, m.track - 1));
 
   return (
     <main className={s.page} onClickCapture={askMotion} onTouchEndCapture={askMotion}>
       <h1 className={s.srOnly}>Tahquitz Holo cabin screen</h1>
-      <div className={`${s.stage} ${full ? s.full : ''}`} style={{ ['--hue' as any]: `${tilt.y * 4 + tilt.x * 3}deg`, ['--gx' as any]: `${50 + tilt.y * 1.2}%`, ['--gy' as any]: `${50 + tilt.x * 1.2}%` }}>
-        <div className={s.blobs} style={{ transform: `translate3d(${-tilt.y * 0.6}px, ${-tilt.x * 0.6}px, 0)` }} aria-hidden><i /><i /><i /></div>
-        <div className={s.portal}>
-          <div className={s.box} style={{ transform: `rotateX(${-tilt.x * 0.2}deg) rotateY(${tilt.y * 0.2}deg)` }}>
-            {dev && <><i className={`${s.wall} ${s.wBack}`} /><i className={`${s.wall} ${s.wL}`} /><i className={`${s.wall} ${s.wR}`} /><i className={`${s.wall} ${s.wT}`} /><i className={`${s.wall} ${s.wB}`} /></>}
-            <div className={`${s.content} ${s[enter]} ${menu || crewOpen ? s.recede : ''}`} key={screen}>
-              {screen === 'home' && <>
-                <div className={s.head} style={par}><span>LAX <em>→</em> HAM</span><b>{Math.floor(left / 60)}h {String(left % 60).padStart(2, '0')}m left</b></div>
-                <div className={s.globe}><HoloGlobe key={globeKey} from={LAX.ll} to={HAM.ll} progress={PROGRESS} zoom={zoom} tilt={tilt} onZoom={z => { setZoom(z); if (z >= 3.4) { setZoom(3.5); setMapOn(true); } }} /></div>
-              </>}
-              {media && <Media kind={screen as 'audio' | 'video'} items={media.items} index={media.st.idx} list={media.st.list} track={media.st.track} playing={media.st.playing} tilt={tilt} />}
-              {screen === 'lights' && <>
-                <div className={s.scene3d}><Lights3D levels={levels} sel={lSel} tilt={tilt} /></div>
-                <div className={s.glassChips} style={par}>{LIGHTS.map((n, i) => <button key={n} className={i === lSel ? s.chipOn : ''} onClick={() => setLSel(i)}>
-                  <i style={{ background: levels[i] > 0 ? `rgba(255,190,90,${0.35 + levels[i] * 0.65})` : '#2a2c31' }} />{n}<b>{Math.round(levels[i] * 100)}%</b></button>)}</div>
-              </>}
-              {screen === 'seat' && <>
-                <div className={s.scene3d}><Seat3D pose={pose} selected={part} tilt={tilt} onSelect={setPart} /></div>
-                <div className={s.glassChips} style={par}>{PARTS.map(p => <button key={p} className={p === part ? s.chipOn : ''} onClick={() => setPart(p)}>{PART_LABEL[p]}<b>{Math.round(pose[p] * 100)}%</b></button>)}</div>
-              </>}
-            </div>
-            <div className={`${s.ring} ${menu ? s.ringOpen : ''}`} aria-hidden={!menu}>
-              {RING.map((r, i) => { let d = i - ring; if (d > 3) d -= 6; if (d < -3) d += 6; const a = d * (Math.PI * 2 / RING.length);
-                return <button key={r.id} className={`${s.ringItem} ${d === 0 ? s.ringOn : ''}`} onClick={() => { setRing(i); if (r.id === 'crew') callCrew(); else go(r.id); }}
-                  style={{ transform: `translateX(${Math.sin(a) * 170}px) translateY(${(1 - Math.cos(a)) * -40}px) translateZ(${Math.cos(a) * 160 - 60}px)`, opacity: Math.cos(a) * 0.5 + 0.55 }}>
-                  <svg viewBox="0 0 24 24">{ICON[r.id]}</svg><span>{r.label}</span></button>; })}
-            </div>
-          </div>
+      <div className={`${s.stage} ${full ? s.full : ''}`}>
+        <div className={s.blobs} style={{ transform: `translate3d(${-tilt.y * 0.5}px, ${-tilt.x * 0.5}px, 0)` }} aria-hidden><i /><i /><i /></div>
+
+        {/* the whole screen is one 3D window */}
+        <div className={`${s.scene} ${s[enter]} ${menu || crewOpen ? s.recede : ''}`} key={screen}>
+          {screen === 'home' && <HoloGlobe key={globeKey} from={LAX.ll} to={HAM.ll} progress={PROGRESS} zoom={zoom} tilt={tilt} onZoom={z => { setZoom(z); if (z >= 3.4) { setZoom(3.5); setMapOn(true); } }} />}
+          {isMedia && <Media3D key={screen} video={screen === 'video'} arts={(screen === 'video' ? VIDEO : AUDIO).map(x => x.art)} index={m.idx} tilt={tilt} onIndex={i => mSet(v => ({ ...v, idx: i, open: false, track: 0 }))} onOpen={openMedia} />}
+          {screen === 'lights' && <Lights3D levels={levels} sel={lSel} tilt={tilt} onSelect={setLSel} onAdjust={adjust} onSwipe={d => setLSel(i => (i + d + 3) % 3)} />}
+          {screen === 'seat' && <Seat3D pose={pose} selected={part} tilt={tilt} onSelect={setPart} onAdjust={adjust} onSwipe={d => setPart(p => PARTS[(PARTS.indexOf(p) + d + PARTS.length) % PARTS.length])} />}
+        </div>
+
+        {/* one quiet label at the top */}
+        {!crewOpen && <div className={s.label} key={`${screen}-${label[screen][0]}`}><span>{label[screen][0]}</span><b>{label[screen][1]}</b></div>}
+
+        {/* media info card (glass) */}
+        {isMedia && !menu && !crewOpen && <div className={`${s.info} ${m.open ? s.infoOpen : ''}`}>
+          {screen === 'video' && !film.series && <>
+            <div className={s.infoMeta}>{film.year} · {film.rating} · {film.len} · {film.genre}</div>
+            {m.open ? <><p>{film.blurb}</p><div className={s.infoCast}>{film.cast}</div>
+              <div className={s.playRow}><span className={s.playBtn}>{m.playing != null ? 'Pause' : 'Play'}</span>{m.playing != null && <i className={s.bar}><b /></i>}</div></>
+              : <p className={s.clamp}>{film.blurb}</p>}
+          </>}
+          {(screen === 'audio' || film.series) && <>
+            <div className={s.infoMeta}>{screen === 'audio' ? `${alb.sub} · ${alb.tracks.length} tracks` : `Series · Season 1 · ${film.eps.length} episodes`}</div>
+            {m.open && rows.slice(first, first + 4).map((r, k) => { const i = first + k; return <div key={i} className={`${s.row} ${i === m.track ? s.rowOn : ''} ${m.playing === i ? s.rowNow : ''}`}>
+              <span className={s.rowNum}>{m.playing === i ? <i className={s.eq}><b /><b /><b /></i> : i + 1}</span><span className={s.rowName}>{r.name.replace(/^\d+\.\s/, '')}</span><span className={s.rowLen}>{r.len}</span></div>; })}
+          </>}
+        </div>}
+
+        {/* module ring (glass spheres) */}
+        <div className={`${s.ring} ${menu ? s.ringOpen : ''}`} aria-hidden={!menu}>
+          {RING.map((r, i) => { let d = i - ring; if (d > 3) d -= 6; if (d < -3) d += 6; const a = d * (Math.PI * 2 / RING.length);
+            return <button key={r.id} className={`${s.ringItem} ${d === 0 ? s.ringOn : ''}`} onClick={() => { setRing(i); if (r.id === 'crew') callCrew(); else go(r.id); }}
+              style={{ transform: `translateX(${Math.sin(a) * 150}px) translateY(${(1 - Math.cos(a)) * -34}px) scale(${0.62 + Math.cos(a) * 0.38})`, opacity: Math.cos(a) * 0.5 + 0.55, zIndex: Math.round(Math.cos(a) * 10) + 10 }}>
+              <svg viewBox="0 0 24 24">{ICON[r.id]}</svg><span>{r.label}</span></button>; })}
         </div>
 
         {screen === 'home' && mapOn && <HoloMap start={PLANE} nudge={nudge} onExit={() => { setMapOn(false); setZoom(3); setGlobeKey(k => k + 1); }} />}
 
-        {crewOpen && crewAt != null && <CrewLive k={clock.k} left={clock.left} arrived={clock.arrived} tilt={tilt} onCancel={() => { endCrew(); say(clock.arrived ? 'Thank you' : 'Call cancelled'); }} />}
+        {crewOpen && crewAt != null && <div className={s.crewView}>
+          <CrewCabin3D k={clock.k} arrived={clock.arrived} tilt={tilt} />
+          <div className={s.crewCard}><div className={s.avatar}>A</div><div><b>{clock.arrived ? 'Anna is here' : 'Anna is on her way'}</b><span>{clock.arrived ? 'Suite 1A' : `${clock.left}s · from the galley`}</span></div>
+            <button id="crew-cancel" onClick={() => { endCrew(); say(clock.arrived ? 'Thank you' : 'Call cancelled'); }}>{clock.arrived ? 'Done' : 'Cancel'}</button></div>
+        </div>}
 
-        {/* header pill: soft button → pull down to call; becomes a Live Activity while crew is coming */}
+        {/* header pill: pull down to call; becomes a live activity while crew is coming */}
         <div className={`${s.pill} ${pill ? s.pillOpen : ''} ${crewAt != null ? s.pillLive : ''}`}
           onPointerDown={e => { e.stopPropagation(); pillDrag.current = e.clientY; }}
           onPointerMove={e => { if (pillDrag.current != null && e.clientY - pillDrag.current > 30 && crewAt == null) { setPill(true); pillDrag.current = null; } }}
           onPointerUp={e => { e.stopPropagation(); if (pillDrag.current != null) { if (crewAt != null) setCrewOpen(o => !o); else setPill(p => !p); } pillDrag.current = null; }}>
           {crewAt == null ? <><span className={s.pillDot} /><span className={s.pillLabel}>Crew</span></>
-            : <><span className={s.pillAvatar}>A</span><span className={s.pillLabel}>{clock.arrived ? 'Anna is here' : 'Anna'}</span>
+            : <><span className={s.pillAvatar}>A</span><span className={s.pillLabel}>{clock.arrived ? 'Here' : 'Anna'}</span>
                 <svg className={s.pillEta} viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" /><circle cx="18" cy="18" r="15" style={{ strokeDashoffset: 94.2 * (1 - clock.k) }} /><text x="18" y="22">{clock.arrived ? '✓' : clock.left}</text></svg></>}
           <div className={s.pillBody}>
             <button id="crew-call" onPointerUp={e => { e.stopPropagation(); callCrew(); }}>Call crew</button>
@@ -239,7 +253,7 @@ export default function HandsetHolo() {
           {burst.orbs.map((o, i) => <i key={i} style={{ left: `${o.x0}%`, top: `${o.y0}%`, width: o.s, height: o.s, margin: -o.s / 2, background: `radial-gradient(circle at 35% 30%, #fff8, ${o.c} 45%, ${o.c}00 72%)`, animationDelay: `${o.d}ms`, ['--dx' as any]: `${o.x1 - o.x0}cqw`, ['--dy' as any]: `${o.y1 - o.y0}cqh` }} />)}
         </div>}
 
-        <div className={s.hint}>{menu ? 'Turn to choose · centre to open' : crewOpen ? 'Centre or MENU to minimise' : hint[screen]}</div>
+        <div className={s.hint}>{menu ? 'Turn · centre to open' : crewOpen ? 'Tilt to look around' : gestureHint[screen]}</div>
         {touch && !motionOk && <button id="holo-tilt" className={s.tiltBtn} onClick={() => { asked.current = false; askMotion(); }}>Enable 3D</button>}
         <Dial onTurn={onTurn} onPress={onPress} />
       </div>
