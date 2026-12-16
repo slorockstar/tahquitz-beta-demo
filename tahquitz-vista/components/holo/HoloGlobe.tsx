@@ -73,7 +73,7 @@ export default function HoloGlobe({ from, to, progress, zoom, tilt, onZoom }: { 
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); halo.scale.setScalar(0.22); world.add(halo);
 
     // orbit rings
-    const rings = new THREE.Group(); holder.add(rings);
+    const rings = new THREE.Group(); rings.visible = false; // orbit rings removed
     [[1.32, 0.35, 0.2], [1.5, -0.5, 0.9], [1.7, 0.15, -0.6]].forEach(([r, rx, rz], i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0025, 6, 200), iriMat({ base: 0.5, rim: 0.4, scan: false })); m.rotation.set(Math.PI / 2 + rx, 0, rz); m.userData.s = 0.04 + i * 0.02; rings.add(m); });
     // star motes
     const sp = new Float32Array(500 * 3); for (let i = 0; i < 500; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(3 + Math.random() * 6); sp.set([v.x, v.y, v.z], i * 3); }
