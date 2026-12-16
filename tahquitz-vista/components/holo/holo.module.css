@@ -388,6 +388,41 @@
 .dialGlass, .dialCenter, .fullBtn, .pill { position: absolute; }
 .ring { display: none; }
 .menu3d { position: absolute; inset: 0; z-index: 22; animation: fade .35s both; background: radial-gradient(70% 50% at 50% 38%, rgba(10,14,50,.25), rgba(4,7,26,.55)); }
-.menuLabel { position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; pointer-events: none; animation: fade .3s both; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
+.menuLabel { position: absolute; left: 0; right: 0; top: 44%; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; pointer-events: none; animation: fade .3s both; text-shadow: 0 2px 12px rgba(0,0,0,.5); }
 .info { top: 53%; }
 .infoOpen { top: 47%; }
+
+/* =========== v8: concave glass donut dial =========== */
+.donutDial { position: absolute; left: 50%; top: 80.5%; width: 64cqw; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; touch-action: none; z-index: 25; cursor: grab; }
+/* the glass ring: frosted band, open centre */
+.donut { position: absolute; inset: 0; border-radius: 50%;
+  background: linear-gradient(160deg, rgba(255,255,255,.26), rgba(255,255,255,.06) 55%, rgba(255,255,255,.14));
+  -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.1); backdrop-filter: blur(22px) saturate(1.9) brightness(1.1);
+  -webkit-mask: radial-gradient(circle, transparent 61%, #000 62%, #000 99%, transparent 100%); mask: radial-gradient(circle, transparent 61%, #000 62%, #000 99%, transparent 100%);
+  box-shadow: 0 30px 60px -20px rgba(0,0,0,.6); }
+/* the concave channel: darker trough with light catching the far wall, shadow on the near wall */
+.groove { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background:
+    radial-gradient(circle, transparent 61.5%, rgba(255,255,255,.55) 62.2%, rgba(255,255,255,0) 64.5%),
+    radial-gradient(circle, transparent 71%, rgba(0,0,0,.28) 77%, rgba(0,0,0,.34) 81%, rgba(0,0,0,.18) 86%, transparent 92%),
+    radial-gradient(circle, transparent 88%, rgba(255,255,255,.12) 93%, rgba(255,255,255,.55) 98.6%, transparent 100%),
+    radial-gradient(120% 120% at 30% 20%, rgba(255,255,255,.22), transparent 45%);
+  -webkit-mask: radial-gradient(circle, transparent 61%, #000 62%, #000 99.5%, transparent 100%); mask: radial-gradient(circle, transparent 61%, #000 62%, #000 99.5%, transparent 100%); }
+.tick, .bead { position: absolute; left: 50%; top: 50%; border-radius: 50%; pointer-events: none; }
+.tick { width: 3px; height: 3px; margin: -1.5px; background: rgba(255,255,255,.28); transition: background .3s, box-shadow .3s; }
+.tickOn { background: #fff; box-shadow: 0 0 8px #bfefff, 0 0 16px #a78bff; }
+.bead { width: 34px; height: 34px; margin: -17px; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(circle at 40% 35%, rgba(255,255,255,.95), rgba(191,239,255,.6) 35%, rgba(167,139,255,.25) 60%, transparent 72%); filter: blur(.5px); }
+.beadOn { opacity: 1; }
+.notch { position: absolute; width: 26px; height: 26px; margin: -13px; display: grid; place-items: center; color: rgba(255,255,255,.55); pointer-events: none; transition: color .2s, transform .25s; }
+.notch svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nB svg path { fill: currentColor; stroke-width: 1.4; }
+.nTop { left: 50%; top: 9.5%; } .nB { left: 50%; top: 90.5%; } .nL { left: 9.5%; top: 50%; } .nR { left: 90.5%; top: 50%; }
+.notchLit { color: #fff; transform: scale(1.25); filter: drop-shadow(0 0 6px #bfefff); }
+/* the pearl: a small clear glass button floating in the open centre */
+.pearl { position: absolute; inset: 39%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 28%, rgba(255,255,255,.75), rgba(255,255,255,.18) 38%, rgba(255,255,255,.05) 70%, rgba(191,239,255,.2));
+  -webkit-backdrop-filter: blur(8px) saturate(1.6); backdrop-filter: blur(8px) saturate(1.6);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.6), 0 10px 24px -8px rgba(0,0,0,.55); transition: transform .2s, box-shadow .2s; }
+.pearlLit { transform: scale(.92); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.8), 0 0 30px rgba(191,239,255,.7); }
+.hint { top: 59.5%; }

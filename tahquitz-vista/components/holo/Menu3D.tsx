@@ -25,22 +25,22 @@ export default function Menu3D({ ids, index, tilt, onIndex, onChoose }: { ids: s
     w.scene.add(new THREE.AmbientLight('#ffffff', 0.5));
     const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(1, 2, 3); w.scene.add(key);
     const rim = new THREE.PointLight('#a78bff', 3, 4); rim.position.set(-1, 0.6, 0.5); w.scene.add(rim);
-    const N = ids.length, C = new THREE.Vector3(0, 0.22, -0.15), RX = 0.5, RZ = 0.42;
+    const N = ids.length, C = new THREE.Vector3(0, 0.3, 0), STEP = 0.36; // a gentle arc, one sphere per slot, no overlap
     const spheres = ids.map((id, i) => {
       const glass = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.05, transparent: true, opacity: 0.38, envMapIntensity: 1.6, iridescence: 1, iridescenceIOR: 1.3, iridescenceThicknessRange: [200, 700], clearcoat: 1, depthWrite: false });
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.12, 64, 48), glass); m.userData.i = i;
-      const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(id), transparent: true, depthWrite: false })); icon.scale.setScalar(0.12); m.add(icon);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 64, 48), glass); m.userData.i = i;
+      const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(id), transparent: true, depthWrite: false })); icon.scale.setScalar(0.09); m.add(icon);
       w.scene.add(m); return { m, icon, a: 0 };
     });
-    let rot = -ext.current.index * (Math.PI * 2 / N);
+    let rot = ext.current.index;
     w.onFrame(t => {
       const { index: I, tilt: T } = ext.current; w.setTilt(T);
-      let target = -I * (Math.PI * 2 / N); while (target - rot > Math.PI) target -= Math.PI * 2; while (target - rot < -Math.PI) target += Math.PI * 2;
+      let target = I; while (target - rot > N / 2) target -= N; while (target - rot < -N / 2) target += N;
       rot += (target - rot) * 0.12;
-      spheres.forEach((s, i) => { const a = i * (Math.PI * 2 / N) + rot; const z = Math.cos(a);
-        s.m.position.set(C.x + Math.sin(a) * RX, C.y - (1 - z) * 0.08 + Math.sin(t * 1.3 + i) * 0.01, C.z + z * RZ);
-        const front = i === I; s.m.scale.setScalar(1 + (front ? 0.25 : 0) + Math.sin(t * 2 + i) * 0.01); s.m.rotation.y = t * 0.3 + i;
-        (s.icon.material as THREE.SpriteMaterial).opacity = 0.35 + (z + 1) * 0.32; });
+      spheres.forEach((s, i) => { let d = i - rot; while (d > N / 2) d -= N; while (d < -N / 2) d += N; const ad = Math.abs(d);
+        s.m.visible = ad < 2.6; s.m.position.set(C.x + d * STEP, C.y - ad * ad * 0.03 + Math.sin(t * 1.3 + i) * 0.008, C.z - ad * 0.32);
+        const f = Math.max(0, 1 - ad); s.m.scale.setScalar(0.8 + f * 0.75); s.m.rotation.y = t * 0.3 + i;
+        (s.m.material as THREE.MeshPhysicalMaterial).opacity = 0.18 + f * 0.32; (s.icon.material as THREE.SpriteMaterial).opacity = 0.3 + f * 0.7; });
     });
     w.setGestures({
       onSwipe: d => ext.current.onIndex((ext.current.index + d + N) % N),
