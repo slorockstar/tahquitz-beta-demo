@@ -226,8 +226,7 @@ export default function HandsetHolo() {
         </div>}
 
         {/* pull either screen edge to peel over to the neighbouring section */}
-        {!menu && !crewOpen && !mapOn && (() => { const order: Screen[] = ['home', 'video', 'audio', 'lights', 'seat']; const i = order.indexOf(screen); const nm = (x: Screen) => RING.find(r => r.id === x)!.label;
-          return <EdgePeel prevLabel={i > 0 ? nm(order[i - 1]) : undefined} nextLabel={i < order.length - 1 ? nm(order[i + 1]) : undefined} onPrev={i > 0 ? () => go(order[i - 1]) : undefined} onNext={i < order.length - 1 ? () => go(order[i + 1]) : undefined} />; })()}
+        {!menu && !crewOpen && !mapOn && <EdgePeel items={RING.filter(r => r.id !== 'crew').map(r => ({ id: r.id, label: r.label }))} current={screen} onPick={id => go(id as Screen)} />}
 
         {screen === 'home' && mapOn && <HoloMap start={PLANE} nudge={nudge} onExit={() => { setMapOn(false); setZoom(3); setGlobeKey(k => k + 1); }} />}
 
