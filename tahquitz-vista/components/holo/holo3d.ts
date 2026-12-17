@@ -30,7 +30,7 @@ export function createWindowScene(el: HTMLElement, opts: { shadows?: boolean; en
   let hw = 0.5625, hh = 1, raf = 0, tilt: Tilt = { x: 0, y: 0 }, update: ((t: number) => void) | null = null;
   // the portal: smooth light-shaded walls running from the window edge back into the screen, and a thin glowing rim.
   // No dots — depth comes from the shading and from the corners sliding as you tilt.
-  const portal = opts.portal ? makePortal() : null; if (portal) scene.add(portal.group);
+  const portal = opts.portal ? makeSpace() : null; if (portal) scene.add(portal.group);
   const fit = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); hw = (w / h) * hh; portal?.fit(hw, hh); };
   fit(); const ro = new ResizeObserver(fit); ro.observe(el);
   const t0 = performance.now();
@@ -116,4 +116,24 @@ function makePortal() {
     rim = new THREE.Mesh(new THREE.ShapeGeometry(sh, 16), rimMat); rim.position.z = 0.001; group.add(rim);
   };
   return { group, mat, fit };
+}
+
+// "space" — the Flight screen's feel for every scene: open depth, faint stars at many distances and a soft glow behind
+// the subject. Tilt makes near and far stars slide apart, which is where the depth comes from. No walls.
+function makeSpace() {
+  const group = new THREE.Group(); group.name = 'portal';
+  const N = 700, pos = new Float32Array(N * 3), size = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const z = -0.4 - Math.pow(Math.random(), 1.6) * 7; const spread = 1 + (-z) / 2.4;
+    pos.set([(Math.random() - 0.5) * 2.4 * spread, (Math.random() - 0.5) * 2.6 * spread, z], i * 3); size[i] = 0.5 + Math.random() * 1.5; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('size', new THREE.BufferAttribute(size, 1));
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: { value: 0 }, uPx: { value: 1 } },
+    vertexShader: `attribute float size; uniform float uPx; uniform float uTime; varying float vA; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = size * uPx * 3.0 / -mv.z; vA = (0.35 + 0.25 * sin(uTime * 1.3 + position.x * 40.0)) * clamp(3.0 / -mv.z, 0.25, 1.0); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying float vA; void main(){ float d = length(gl_PointCoord - .5); if (d > .5) discard; float a = smoothstep(.5, 0., d) * vA; gl_FragColor = vec4(vec3(.85,.92,1.) * a, a); }` });
+  group.add(new THREE.Points(g, mat));
+  // soft halo behind the subject, like the globe's glow
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!; const gr = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+  gr.addColorStop(0, 'rgba(120,170,255,.22)'); gr.addColorStop(.5, 'rgba(100,120,255,.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  halo.position.set(0, 0.2, -1.6); group.add(halo);
+  return { group, mat, fit: (_hw: number, hh: number) => { mat.uniforms.uPx.value = (typeof window !== 'undefined' ? Math.min(2, devicePixelRatio || 1) : 1) * 2 * hh; } };
 }
