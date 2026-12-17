@@ -79,7 +79,7 @@ export const contactShadow = (w: number, d: number, opacity = 0.45) => {
 const DEPTH = 1.7, INSET = 0.035;
 function makePortal() {
   const group = new THREE.Group(); group.name = "portal"; group.name = "portal";
-  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uTime: { value: 0 } },
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 } },
     vertexShader: `varying vec3 vP; varying vec2 vUv; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vP = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: `uniform float uTime; varying vec3 vP; varying vec2 vUv;
       vec3 iri(float h){ h = fract(h); vec3 a = vec3(0.0,0.62,0.80), b = vec3(0.42,0.32,1.0), c = vec3(0.95,0.45,0.85);
@@ -90,13 +90,15 @@ function makePortal() {
         vec3 wall = iri(hue);
         // dark walls for depth; the holographic colour is only a ~10% whisper, a little stronger right at the opening
         vec3 base = mix(vec3(0.035, 0.05, 0.16), vec3(0.012, 0.018, 0.07), smoothstep(0.0, 1.0, d));
-        vec3 col = base + wall * (0.10 * (1. - d * 0.7)) + (1. - d) * 0.015;
-        gl_FragColor = vec4(col, 1.0); }` });
+        vec3 col = base + wall * (0.14 * (1. - d * 0.6)) + (1. - d) * 0.02;
+        float edgeLine = smoothstep(0.985, 1.0, max(abs(vUv.x - .5), abs(vUv.y - .5)) * 2.);   // faint seams where walls meet
+        col += edgeLine * 0.12;
+        gl_FragColor = vec4(col, 0.28 + d * 0.32); }` });
   const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: {},
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `varying vec2 vUv; void main(){ float r = distance(vUv, vec2(.5, .45)); vec3 c = mix(vec3(.03,.04,.13), vec3(.01,.015,.06), smoothstep(0., .7, r)); gl_FragColor = vec4(c, 1.); }` }));
-  back.position.z = -DEPTH; group.add(back);
-  const walls = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); group.add(m); return m; });
+    fragmentShader: `varying vec2 vUv; void main(){ float r = distance(vUv, vec2(.5, .45)); vec3 c = mix(vec3(.03,.04,.13), vec3(.01,.015,.06), smoothstep(0., .7, r)); gl_FragColor = vec4(c, .55); }`, transparent: true, depthWrite: false }));
+  back.position.z = -DEPTH; back.renderOrder = -2; group.add(back);
+  const walls = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); m.renderOrder = -1; group.add(m); return m; });
   // thin iridescent rim at the window
   const rimMat = new THREE.MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: 0.22 });
   let rim: THREE.Mesh | null = null;
