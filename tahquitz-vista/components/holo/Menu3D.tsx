@@ -41,7 +41,7 @@ export default function Menu3D({ ids, index, tilt, onIndex, onChoose }: { ids: s
       // same language as the home globe: a see-through iridescent glass shell with a skin of glowing dots
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 64, 48), iriMat({ base: 0.02, rim: 0.42, scan: false })); m.userData.i = i;
       // dark glossy core inside the iridescent shell — deep and calm, no dots
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.08, 48, 32), new THREE.MeshPhysicalMaterial({ color: '#0f1d55', roughness: 0.5, metalness: 0, clearcoat: 0.25, clearcoatRoughness: 0.5, sheen: 0.8, sheenRoughness: 0.8, sheenColor: new THREE.Color('#9fd8ff'), transparent: true, opacity: 0.72 })); m.add(core);
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.08, 48, 32), new THREE.MeshPhysicalMaterial({ color: '#0b1a66', roughness: 0.45, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.4, transparent: true, opacity: 0.7 })); m.add(core);
       const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(id), transparent: true, depthWrite: false, depthTest: false })); icon.scale.setScalar(0.085); icon.renderOrder = 5; m.add(icon);
       // start at a screen edge, stretched like a drop
       const side = i % 2 ? 1 : -1;
@@ -68,7 +68,8 @@ export default function Menu3D({ ids, index, tilt, onIndex, onChoose }: { ids: s
         const sx = dir ? 1 + sp * 0.9 : 1 - sp * 0.35, sy = dir ? 1 - sp * 0.35 : 1 + sp * 0.9;
         s.m.scale.set(Math.max(0.01, s.sc * sx), Math.max(0.01, s.sc * sy), Math.max(0.01, s.sc));
         s.m.rotation.y = t * 0.25 + i; s.m.visible = s.sc > 0.02;
-        (s.m.material as THREE.ShaderMaterial).uniforms.uBoost.value = f * 0.6; (s.icon.material as THREE.SpriteMaterial).opacity = 0.35 + f * 0.5;
+        { const u = (s.m.material as THREE.ShaderMaterial).uniforms; u.uRim.value = 0.28 + f * 0.75; u.uBoost.value = f * 0.35; } // the one you're on glows brightest
+        ((s.m.children.find(c => (c as THREE.Mesh).isMesh && c !== s.icon) as THREE.Mesh)?.material as THREE.MeshPhysicalMaterial | undefined)?.setValues({ opacity: 0.5 + f * 0.35 }); (s.icon.material as THREE.SpriteMaterial).opacity = 0.35 + f * 0.65;
       });
     });
     w.setGestures({
