@@ -13,7 +13,7 @@ export default function CrewCabin3D({ k, arrived, tilt, since, dur = 7 }: { k: n
   const host = useRef<HTMLDivElement>(null);
   const ext = useRef({ k, arrived, tilt, since, dur }); ext.current = { k, arrived, tilt, since, dur };
   useEffect(() => {
-    const w = createWindowScene(host.current!, { shadows: true, exposure: 1.05 });
+    const w = createWindowScene(host.current!, { portal: true, shadows: true, exposure: 1.05 });
     const cabin = new THREE.Group(); w.scene.add(cabin);
     const S = 0.29; cabin.scale.setScalar(S); cabin.position.set(0, -0.05, -0.85); cabin.rotation.set(0.55, -0.35, 0);
     const rb = (x: number, y: number, z: number, r = 0.04) => new RoundedBoxGeometry(x, y, z, 3, r);

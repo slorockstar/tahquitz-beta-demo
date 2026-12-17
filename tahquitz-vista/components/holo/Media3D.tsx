@@ -10,7 +10,7 @@ export default function Media3D({ arts, index, video, tilt, onIndex, onOpen }: {
   const host = useRef<HTMLDivElement>(null);
   const ext = useRef({ index, tilt, onIndex, onOpen }); ext.current = { index, tilt, onIndex, onOpen };
   useEffect(() => {
-    const w = createWindowScene(host.current!, { exposure: 1.0 });
+    const w = createWindowScene(host.current!, { portal: true, exposure: 1.0 });
     const key = new THREE.DirectionalLight("#ffffff", 1.0); key.position.set(0.6, 1.5, 2); w.scene.add(key);
     w.scene.add(new THREE.AmbientLight('#ffffff', 0.6));
     const loader = new THREE.TextureLoader();

@@ -17,7 +17,7 @@ export function offAxis(cam: THREE.PerspectiveCamera, hw: number, hh: number, ti
 
 export type Gestures = { onTap?: (x: number, y: number) => void; onSwipe?: (dir: 1 | -1) => void; onDragY?: (dy: number, first: boolean) => void; onDragEnd?: () => void; onPinch?: (scale: number, first: boolean) => void; onStart?: (x: number, y: number) => void; onDragX?: (dx: number) => void };
 
-export function createWindowScene(el: HTMLElement, opts: { shadows?: boolean; env?: boolean; exposure?: number } = {}) {
+export function createWindowScene(el: HTMLElement, opts: { shadows?: boolean; env?: boolean; exposure?: number; portal?: boolean } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = opts.exposure ?? 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -28,10 +28,13 @@ export function createWindowScene(el: HTMLElement, opts: { shadows?: boolean; en
   if (opts.env !== false) { pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; }
   const cam = new THREE.PerspectiveCamera(40, 1, 0.05, 40);
   let hw = 0.5625, hh = 1, raf = 0, tilt: Tilt = { x: 0, y: 0 }, update: ((t: number) => void) | null = null;
-  const fit = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); hw = (w / h) * hh; };
+  // the portal: smooth light-shaded walls running from the window edge back into the screen, and a thin glowing rim.
+  // No dots — depth comes from the shading and from the corners sliding as you tilt.
+  const portal = opts.portal ? makePortal() : null; if (portal) scene.add(portal.group);
+  const fit = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); hw = (w / h) * hh; portal?.fit(hw, hh); };
   fit(); const ro = new ResizeObserver(fit); ro.observe(el);
   const t0 = performance.now();
-  const loop = () => { const t = (performance.now() - t0) / 1000; update?.(t); offAxis(cam, hw, hh, tilt); renderer.render(scene, cam); raf = requestAnimationFrame(loop); };
+  const loop = () => { const t = (performance.now() - t0) / 1000; update?.(t); if (portal) portal.mat.uniforms.uTime.value = t; offAxis(cam, hw, hh, tilt, 1.45); renderer.render(scene, cam); raf = requestAnimationFrame(loop); };
   raf = requestAnimationFrame(loop);
 
   // gestures: tap / horizontal swipe / vertical drag / pinch — one simple vocabulary for every scene
@@ -72,3 +75,42 @@ export const contactShadow = (w: number, d: number, opacity = 0.45) => {
   if (!SHADOW_TEX) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!; const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); SHADOW_TEX = new THREE.CanvasTexture(c); }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: SHADOW_TEX, transparent: true, opacity, depthWrite: false })); m.rotation.x = -Math.PI / 2; return m;
 };
+
+const DEPTH = 1.7, INSET = 0.035;
+function makePortal() {
+  const group = new THREE.Group(); group.name = "portal"; group.name = "portal";
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uTime: { value: 0 } },
+    vertexShader: `varying vec3 vP; varying vec2 vUv; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vP = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `uniform float uTime; varying vec3 vP; varying vec2 vUv;
+      vec3 iri(float h){ h = fract(h); vec3 a = vec3(0.0,0.62,0.80), b = vec3(0.42,0.32,1.0), c = vec3(0.95,0.45,0.85);
+        return h < .33 ? mix(a,b,h*3.) : h < .66 ? mix(b,c,(h-.33)*3.) : mix(c,a,(h-.66)*3.); }
+      void main(){
+        float d = clamp(-vP.z / ${DEPTH.toFixed(2)}, 0., 1.);                 // 0 at the window, 1 at the back
+        float hue = atan(vP.y, vP.x) / 6.2832 + 0.55 + uTime * 0.01;
+        vec3 wall = iri(hue);
+        vec3 col = mix(wall * 0.95, vec3(0.02, 0.03, 0.12), smoothstep(0.0, 1.0, d) * 0.85);
+        col += (1. - d) * 0.10;                                                 // light spilling in at the opening
+        gl_FragColor = vec4(col, 1.0); }` });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: {},
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `varying vec2 vUv; void main(){ float r = distance(vUv, vec2(.5, .45)); vec3 c = mix(vec3(.10,.12,.38), vec3(.02,.03,.12), smoothstep(0., .7, r)); gl_FragColor = vec4(c, 1.); }` }));
+  back.position.z = -DEPTH; group.add(back);
+  const walls = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); group.add(m); return m; });
+  // thin iridescent rim at the window
+  const rimMat = new THREE.MeshBasicMaterial({ color: '#dfe9ff', transparent: true, opacity: 0.85 });
+  let rim: THREE.Mesh | null = null;
+  const fit = (hw: number, hh: number) => {
+    const w = hw * (1 - INSET), h = hh * (1 - INSET * hw / hh);
+    back.scale.set(w * 2, h * 2, 1);
+    const [L, R, T, B] = walls;
+    L.scale.set(DEPTH, h * 2, 1); L.position.set(-w, 0, -DEPTH / 2); L.rotation.set(0, Math.PI / 2, 0);
+    R.scale.set(DEPTH, h * 2, 1); R.position.set(w, 0, -DEPTH / 2); R.rotation.set(0, -Math.PI / 2, 0);
+    T.scale.set(w * 2, DEPTH, 1); T.position.set(0, h, -DEPTH / 2); T.rotation.set(Math.PI / 2, 0, 0);
+    B.scale.set(w * 2, DEPTH, 1); B.position.set(0, -h, -DEPTH / 2); B.rotation.set(-Math.PI / 2, 0, 0);
+    if (rim) { group.remove(rim); rim.geometry.dispose(); }
+    const sh = new THREE.Shape(), r = 0.08, t = 0.006; const rr = (S: THREE.Shape | THREE.Path, x0: number, y0: number, x1: number, y1: number, q: number) => { S.moveTo(x0 + q, y0); S.lineTo(x1 - q, y0); S.absarc(x1 - q, y0 + q, q, -Math.PI / 2, 0, false); S.lineTo(x1, y1 - q); S.absarc(x1 - q, y1 - q, q, 0, Math.PI / 2, false); S.lineTo(x0 + q, y1); S.absarc(x0 + q, y1 - q, q, Math.PI / 2, Math.PI, false); S.lineTo(x0, y0 + q); S.absarc(x0 + q, y0 + q, q, Math.PI, Math.PI * 1.5, false); };
+    rr(sh, -w - t, -h - t, w + t, h + t, r + t); const hole = new THREE.Path(); rr(hole, -w, -h, w, h, r); sh.holes.push(hole);
+    rim = new THREE.Mesh(new THREE.ShapeGeometry(sh, 16), rimMat); rim.position.z = 0.001; group.add(rim);
+  };
+  return { group, mat, fit };
+}

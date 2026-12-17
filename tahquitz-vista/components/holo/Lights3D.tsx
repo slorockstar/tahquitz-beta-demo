@@ -13,7 +13,7 @@ export default function Lights3D({ levels, sel, tilt, onSelect, onAdjust, onSwip
   const host = useRef<HTMLDivElement>(null);
   const ext = useRef({ levels, sel, tilt, onSelect, onAdjust, onSwipe }); ext.current = { levels, sel, tilt, onSelect, onAdjust, onSwipe };
   useEffect(() => {
-    const w = createWindowScene(host.current!, { shadows: true, exposure: 1.15 });
+    const w = createWindowScene(host.current!, { portal: true, shadows: true, exposure: 1.15 });
     w.scene.environmentIntensity = 0.25;
     const suite = buildSuite(); const g = suite.group; g.scale.setScalar(0.44); g.position.set(0.02, -0.12, -0.55); g.rotation.y = -0.72; w.scene.add(g); let zoom = 1, zoomT = 1, z0 = 1;
     const sh = contactShadow(1.5, 1.5, 0.6); sh.position.set(0.02, -0.119, -0.5); w.scene.add(sh);
@@ -39,7 +39,7 @@ export default function Lights3D({ levels, sel, tilt, onSelect, onAdjust, onSwip
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); w.scene.add(halo);
     const haloAt = [readPos, toWorld(new THREE.Vector3(0, 1.25, -1.15)), tablePos];
     // everything lives in one group so a pinch zooms the whole lit room together
-    const world = new THREE.Group(); [...w.scene.children].forEach(c => world.add(c)); w.scene.add(world);
+    const world = new THREE.Group(); [...w.scene.children].filter(c => c.name !== "portal").forEach(c => world.add(c)); w.scene.add(world);
     const cur = [0, 0, 0];
     w.onFrame(t => {
       const { levels: L, sel: S, tilt: T } = ext.current; w.setTilt(T);

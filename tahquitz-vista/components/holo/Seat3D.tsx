@@ -12,7 +12,7 @@ export default function Seat3D({ pose, selected, tilt, onSelect, onAdjust, onSwi
   const host = useRef<HTMLDivElement>(null);
   const ext = useRef({ pose, selected, tilt, onSelect, onAdjust, onSwipe }); ext.current = { pose, selected, tilt, onSelect, onAdjust, onSwipe };
   useEffect(() => {
-    const w = createWindowScene(host.current!, { shadows: true });
+    const w = createWindowScene(host.current!, { portal: true, shadows: true });
     const suite = buildSuite(); const g = suite.group; g.scale.setScalar(0.44); g.position.set(0.02, -0.12, -0.55); g.rotation.y = -0.72; w.scene.add(g); let zoom = 1, zoomT = 1, z0 = 1, yaw = 0, yawT = 0, pitch = 0, pitchT = 0, grab: SeatPart | null = null;
     const sh = contactShadow(1.5, 1.5, 0.55); sh.position.set(0.02, -0.119, -0.5); w.scene.add(sh);
     const key = new THREE.DirectionalLight('#ffffff', 2.4); key.position.set(1.5, 3, 2); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 6; key.shadow.bias = -0.0004;
