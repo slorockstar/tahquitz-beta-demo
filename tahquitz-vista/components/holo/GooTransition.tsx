@@ -30,8 +30,11 @@ export default function GooTransition({ ox, oy, seed, dur = 1300 }: { ox: number
         const depth = Math.min(1, (f - 1) / 6);
         // deep navy core → Lufthansa blue → cool cyan rim, a breath of violet across the diagonal
         const v = 0.5 + 0.5 * Math.sin((xn + yn) * 3 + now / 400);
-        // dark theme: near-black navy body, a faint cool-cyan rim, a whisper of violet drifting across
-        d[k] = 4 + 26 * edge * 0.6 + 14 * v * (1 - depth) * 0.3; d[k + 1] = 8 + 70 * edge * 0.55 + 10 * (1 - depth); d[k + 2] = 26 + 110 * edge * 0.6 + 22 * (1 - depth);
+        // the Flight globe's palette: deep navy glass body, an iridescent rim that runs cyan → violet → soft pink around the shape
+        const hue = (Math.atan2(yn - Y0, xn - X0) / 6.2832 + 0.5 + now / 2600) % 1;
+        const ir = hue < .33 ? [0 + 167 * hue * 3, 175 - 36 * hue * 3, 203 + 52 * hue * 3] : hue < .66 ? [167 + 88 * (hue - .33) * 3, 139 + 4 * (hue - .33) * 3, 255 - 39 * (hue - .33) * 3] : [255 - 128 * (hue - .66) * 3, 143 + 84 * (hue - .66) * 3, 216 + 39 * (hue - .66) * 3];
+        const rim = edge * 0.9, body = 0.55 + 0.25 * (1 - depth);
+        d[k] = 10 * body + ir[0] * rim * 0.85 + 30 * v * 0.15; d[k + 1] = 24 * body + ir[1] * rim * 0.85 + 50 * (1 - depth) * 0.3; d[k + 2] = 82 * body + ir[2] * rim * 0.85 + 60 * (1 - depth) * 0.4;
         d[k + 3] = Math.min(255, (f - 0.85) / 0.25 * 255) * fade; } }
       g.putImageData(img, 0, 0);
       if (t < 1) raf = requestAnimationFrame(frame);
