@@ -15,7 +15,7 @@ export function offAxis(cam: THREE.PerspectiveCamera, hw: number, hh: number, ti
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
 }
 
-export type Gestures = { onTap?: (x: number, y: number) => void; onSwipe?: (dir: 1 | -1) => void; onDragY?: (dy: number, first: boolean) => void; onDragEnd?: () => void; onPinch?: (scale: number, first: boolean) => void };
+export type Gestures = { onTap?: (x: number, y: number) => void; onSwipe?: (dir: 1 | -1) => void; onDragY?: (dy: number, first: boolean) => void; onDragEnd?: () => void; onPinch?: (scale: number, first: boolean) => void; onStart?: (x: number, y: number) => void; onDragX?: (dx: number) => void };
 
 export function createWindowScene(el: HTMLElement, opts: { shadows?: boolean; env?: boolean; exposure?: number } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -36,15 +36,16 @@ export function createWindowScene(el: HTMLElement, opts: { shadows?: boolean; en
 
   // gestures: tap / horizontal swipe / vertical drag / pinch — one simple vocabulary for every scene
   const cv = renderer.domElement; let g: Gestures = {};
-  const pts = new Map<number, { x: number; y: number }>(); let start: { x: number; y: number; t: number } | null = null, mode: 'none' | 'h' | 'v' | 'pinch' = 'none', lastY = 0, pinch0 = 0;
+  const pts = new Map<number, { x: number; y: number }>(); let start: { x: number; y: number; t: number } | null = null, mode: 'none' | 'h' | 'v' | 'pinch' = 'none', lastY = 0, lastX = 0, pinch0 = 0;
   cv.addEventListener('pointerdown', e => { e.stopPropagation(); cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); mode = 'pinch'; g.onPinch?.(1, true); return; }
-    start = { x: e.clientX, y: e.clientY, t: performance.now() }; mode = 'none'; lastY = e.clientY; });
+    start = { x: e.clientX, y: e.clientY, t: performance.now() }; mode = 'none'; lastY = e.clientY; lastX = e.clientX; g.onStart?.(e.clientX, e.clientY); });
   cv.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (mode === 'pinch' && pts.size === 2) { const [a, b] = [...pts.values()]; g.onPinch?.(Math.hypot(a.x - b.x, a.y - b.y) / pinch0, false); return; }
     if (!start) return; const dx = e.clientX - start.x, dy = e.clientY - start.y;
     if (mode === 'none' && Math.hypot(dx, dy) > 10) { mode = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v'; if (mode === 'v') g.onDragY?.(0, true); }
-    if (mode === 'v') { g.onDragY?.(e.clientY - lastY, false); lastY = e.clientY; } });
+    if (mode === 'v') { g.onDragY?.(e.clientY - lastY, false); lastY = e.clientY; }
+    if (mode === 'h') { g.onDragX?.(e.clientX - lastX); lastX = e.clientX; } });
   const up = (e: PointerEvent) => { e.stopPropagation(); pts.delete(e.pointerId); if (!start) { if (pts.size === 0) mode = 'none'; return; }
     const dx = e.clientX - start.x, dt = performance.now() - start.t;
     if (mode === 'none' && dt < 450) g.onTap?.(e.clientX, e.clientY);
