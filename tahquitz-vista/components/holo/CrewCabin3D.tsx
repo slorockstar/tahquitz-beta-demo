@@ -9,9 +9,9 @@ import { createWindowScene, contactShadow, type Tilt } from './holo3d';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildSuite } from './suiteModel';
 
-export default function CrewCabin3D({ k, arrived, tilt }: { k: number; arrived: boolean; tilt: Tilt }) {
+export default function CrewCabin3D({ k, arrived, tilt, since, dur = 7 }: { k: number; arrived: boolean; tilt: Tilt; since?: number | null; dur?: number }) {
   const host = useRef<HTMLDivElement>(null);
-  const ext = useRef({ k, arrived, tilt }); ext.current = { k, arrived, tilt };
+  const ext = useRef({ k, arrived, tilt, since, dur }); ext.current = { k, arrived, tilt, since, dur };
   useEffect(() => {
     const w = createWindowScene(host.current!, { shadows: true, exposure: 1.05 });
     const cabin = new THREE.Group(); w.scene.add(cabin);
@@ -70,23 +70,30 @@ export default function CrewCabin3D({ k, arrived, tilt }: { k: number; arrived: 
     const FOCUS = new THREE.Vector3(0, 0.3, -0.2), FOCUS_POD = new THREE.Vector3(-1.3, 0.45, 0.45);
     // path: galley → aisle → stops beside 1A, facing it
     const PATH = [new THREE.Vector3(0.0, 0, -1.75), new THREE.Vector3(-0.88, 0, -1.3), new THREE.Vector3(-0.88, 0, 0.45), new THREE.Vector3(-0.98, 0, 0.6)];
-    const lens = PATH.slice(1).map((p, i) => p.distanceTo(PATH[i])), tot = lens.reduce((a, b) => a + b, 0);
-    const at = (k: number) => { let d = k * tot; for (let i = 0; i < lens.length; i++) { if (d <= lens[i]) return { p: PATH[i].clone().lerp(PATH[i + 1], d / lens[i]), dir: PATH[i + 1].clone().sub(PATH[i]).normalize() }; d -= lens[i]; } return { p: PATH[PATH.length - 1].clone(), dir: new THREE.Vector3(0, 0, 1) }; };
+    // a smooth curved route (no sharp corners) sampled by distance, so speed and turning are continuous
+    const curve = new THREE.CatmullRomCurve3(PATH, false, 'centripetal', 0.5); curve.arcLengthDivisions = 400;
+    const at = (k: number) => ({ p: curve.getPointAt(Math.min(1, Math.max(0, k))), dir: curve.getTangentAt(Math.min(0.999, Math.max(0.001, k))) });
+    const ease = (x: number) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x) * 0.35 + x * 0.65; // gentle start and stop
+    let smoothYaw = 0, haveYaw = false, gait = 0;
     // lights
     w.scene.add(new THREE.HemisphereLight('#cfe0ff', '#151a3a', 0.6));
     const key = new THREE.DirectionalLight('#fff', 2); key.position.set(1, 3, 2); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; Object.assign(key.shadow.camera, { left: -1.5, right: 1.5, top: 1.5, bottom: -1.5 }); w.scene.add(key);
     void me;
     w.onFrame(t => {
-      const { k: K, arrived: A, tilt: T } = ext.current; w.setTilt(T);
-      const { p, dir } = at(K); crew.position.copy(p);
-      const yaw = A ? -Math.PI / 2 : Math.atan2(dir.x, dir.z); crew.rotation.y += (yaw - crew.rotation.y) * 0.12;
+      const E = ext.current; w.setTilt(E.tilt); const T = E.tilt;
+      // progress from real time every frame (not the 10 Hz UI clock) — no stepping
+      const raw = E.since != null ? (Date.now() - E.since) / 1000 / (E.dur ?? 7) : E.k; const K = ease(raw), A = raw >= 1;
+      const { p, dir } = at(K); const dt0 = Math.max(1e-3, t - lastT); const speed = p.distanceTo(crew.position) / dt0; crew.position.copy(p);
+      gait += ((A ? 0 : Math.min(1.25, speed / 1.0)) - gait) * 0.08; // feet match how fast she actually moves
+      const yaw = A ? -Math.PI / 2 : Math.atan2(dir.x, dir.z); if (!haveYaw) { smoothYaw = yaw; haveYaw = true; }
+      let dy = yaw - smoothYaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; smoothYaw += dy * 0.06; crew.rotation.y = smoothYaw;
       const walking = !A && K > 0 && K < 1, ph = t * 9, sw = walking ? Math.sin(ph) * 0.5 : 0;
       legL.top.rotation.x = sw; legR.top.rotation.x = -sw; legL.kn.rotation.x = walking ? Math.max(0, -Math.sin(ph)) * 0.6 : 0; legR.kn.rotation.x = walking ? Math.max(0, Math.sin(ph)) * 0.6 : 0;
       armL.top.rotation.x = -sw * 0.7; armR.top.rotation.x = sw * 0.7; hip.position.y = 0.92 + (walking ? Math.abs(Math.cos(ph)) * 0.02 : 0);
       if (A) { armR.top.rotation.z = 0.25; armR.kn.rotation.x = -1.2; } // a small greeting gesture
       if (mixer) {
         const dt = Math.min(0.05, t - lastT); mixer.update(dt);
-        if (walkA && !bowed) walkA.timeScale += ((walking ? 1.5 : 0) - walkA.timeScale) * 0.1;
+        if (walkA && !bowed) walkA.timeScale = gait;
         if (A && !bowed && bowA && walkA) { bowed = true; bowA.reset().play(); walkA.crossFadeTo(bowA, 0.5, false); }
         if (!A && bowed && walkA && bowA) { bowed = false; bowA.crossFadeTo(walkA.reset().play(), 0.4, false); }
       }

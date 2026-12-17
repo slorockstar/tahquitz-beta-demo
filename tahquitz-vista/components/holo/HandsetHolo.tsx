@@ -231,7 +231,7 @@ export default function HandsetHolo() {
         {screen === 'home' && mapOn && <HoloMap start={PLANE} nudge={nudge} onExit={() => { setMapOn(false); setZoom(3); setGlobeKey(k => k + 1); }} />}
 
         {crewOpen && crewAt != null && <div className={s.crewView}>
-          <CrewCabin3D k={clock.k} arrived={clock.arrived} tilt={tilt} />
+          <CrewCabin3D k={clock.k} arrived={clock.arrived} tilt={tilt} since={crewAt} dur={7} />
           <div className={s.crewCard}><div className={s.avatar}>A</div><div><b>{clock.arrived ? 'Anna is here' : 'Anna is on her way'}</b><span>{clock.arrived ? 'Suite 1A' : `${clock.left}s · from the galley`}</span></div>
             <button id="crew-cancel" onClick={() => { endCrew(); say(clock.arrived ? 'Thank you' : 'Call cancelled'); }}>{clock.arrived ? 'Done' : 'Cancel'}</button></div>
         </div>}

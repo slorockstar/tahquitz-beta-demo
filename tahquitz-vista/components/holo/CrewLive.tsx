@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import s from './holo.module.css';
 
-export const CREW_ETA = 6; // seconds
+export const CREW_ETA = 7; // seconds
 // 1-2-1 cabin, 6 rows. Seat 1A (you) at the front left window. Galley at the back.
 const ROWS = 6, COLS = [-1.6, -0.45, 0.45, 1.6];
 // path: galley (back centre) → left aisle → row 1
