@@ -578,3 +578,10 @@
 /* peel: grab anywhere along either edge, corners included */
 .peelEdge { top: 0 !important; bottom: 0 !important; width: 30px; }
 .peelEdge::after { top: 30%; bottom: 30%; }
+.a2hs { position: absolute; left: 6%; right: 6%; top: 8.5%; z-index: 40; padding: 14px 16px; border-radius: 20px; background: rgba(10,12,40,.82); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.25), 0 20px 40px -12px rgba(0,0,0,.7); animation: popIn .45s cubic-bezier(.3,1.4,.5,1) both; }
+.a2hs b { display: block; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.a2hs span { font-size: 13px; line-height: 1.45; opacity: .85; }
+.a2hs svg { width: 16px; height: 16px; vertical-align: -3px; fill: none; stroke: #7fe3ff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.a2hs em { font-style: normal; color: #bff3ff; font-weight: 600; }
+/* standalone / fullscreen: use the whole display, respect the notch */
+@media (display-mode: standalone) { .stage { width: 100vw; height: 100dvh; aspect-ratio: auto; max-height: none; border: 0 !important; border-radius: 0 !important; } }

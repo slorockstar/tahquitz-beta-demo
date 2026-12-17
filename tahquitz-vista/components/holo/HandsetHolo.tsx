@@ -81,7 +81,15 @@ export default function HandsetHolo() {
   const [motionOk, setMotionOk] = useState(false);
   const [touch, setTouch] = useState(false);
   const [full, setFull] = useState(false);
-  const toggleFull = async () => { const on = !full; setFull(on); try { if (on) await document.documentElement.requestFullscreen?.(); else if (document.fullscreenElement) await document.exitFullscreen(); } catch {} };
+  const [a2hs, setA2hs] = useState(false); // iPhone: real full screen only works from the Home Screen
+  const standalone = typeof window !== 'undefined' && (matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone);
+  const toggleFull = async () => {
+    const d = document as any, el = document.documentElement as any;
+    const req = el.requestFullscreen ?? el.webkitRequestFullscreen, exit = d.exitFullscreen ?? d.webkitExitFullscreen;
+    if (!req) { setA2hs(v => !v); return; }                       // iPhone Safari has no fullscreen API
+    const on = !(d.fullscreenElement || d.webkitFullscreenElement);
+    try { if (on) await req.call(el); else await exit.call(d); setFull(on); } catch { setA2hs(true); }
+  };
   const [crewAt, setCrewAt] = useState<number | null>(null);
   const [crewOpen, setCrewOpen] = useState(false);
   const [pill, setPill] = useState(false);
@@ -255,7 +263,8 @@ export default function HandsetHolo() {
             <button className={s.pillGhost} onPointerUp={e => { e.stopPropagation(); setPill(false); }}>Not now</button>
           </div>
         </div>
-        <button id="holo-full" className={s.fullBtn} onClick={toggleFull} aria-label="Full screen"><svg viewBox="0 0 24 24">{full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg></button>
+        {a2hs && <div className={s.a2hs} onClick={() => setA2hs(false)}><b>Full screen on iPhone</b><span>Tap <svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M5 12v8h14v-8" /></svg> Share, then <em>Add to Home Screen</em>. Open it from your Home Screen and it fills the whole display.</span></div>}
+        {!standalone && <button id="holo-full" className={s.fullBtn} onClick={toggleFull} aria-label="Full screen"><svg viewBox="0 0 24 24">{full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg></button>}
         {flash && <div className={s.flash} key={flash}>{flash}</div>}
 
         {/* transition: holographic drops drift together, merge (gooey) into one shape that swells over the screen */}
