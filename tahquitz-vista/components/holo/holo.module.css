@@ -531,3 +531,5 @@
 .pillBody button::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none;
   background: conic-gradient(from var(--ring), rgba(255,255,255,.1), rgba(127,227,255,.95) 40deg, rgba(167,139,255,.95) 80deg, rgba(255,143,216,.9) 120deg, rgba(255,255,255,.1) 170deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: ringRun 4.5s linear infinite; }
+/* transitions: smooth solid holographic colour, no dot texture */
+.peelOrb i { background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.9), rgba(255,255,255,0) 32%), conic-gradient(from 200deg, #00AFCB, #7a5cff, #ff8fd8, #7fe3ff, #00AFCB) !important; }

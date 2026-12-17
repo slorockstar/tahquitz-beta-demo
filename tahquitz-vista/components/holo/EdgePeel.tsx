@@ -63,7 +63,7 @@ export default function EdgePeel({ items, current, onPick }: { items: PeelItem[]
           <radialGradient id="peelShine" cx=".3" cy=".2" r=".8"><stop offset="0" stopColor="#fff" stopOpacity=".5" /><stop offset=".5" stopColor="#fff" stopOpacity="0" /></radialGradient>
           <pattern id="peelDots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.5" cy="4.5" r="1" fill="#fff" opacity=".4" /></pattern>
         </defs>
-        <path d={path} fill="url(#peelIri)" /><path d={path} fill="url(#peelDots)" /><path d={path} fill="url(#peelShine)" />
+        <path d={path} fill="url(#peelIri)" /><path d={path} fill="url(#peelShine)" />
         <path d={path} fill="none" stroke="rgba(255,255,255,.85)" strokeWidth="1.5" />
       </svg>}
       {p && p.open && !p.done && <div className={`${s.peelCol} ${p.side > 0 ? s.peelColR : ""}`} style={{ [p.side < 0 ? 'left' : 'right']: W * 0.08 } as any}>
