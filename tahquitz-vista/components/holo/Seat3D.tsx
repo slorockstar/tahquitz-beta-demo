@@ -4,6 +4,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { createWindowScene, contactShadow, type Tilt } from './holo3d';
+import { tickMats } from './holoMat';
 import { buildSuite, PARTS, type SeatPart, type SeatPose } from './suiteModel';
 export { PARTS, type SeatPart, type SeatPose } from './suiteModel';
 
@@ -12,7 +13,7 @@ export default function Seat3D({ pose, selected, tilt, onSelect, onAdjust, onSwi
   const ext = useRef({ pose, selected, tilt, onSelect, onAdjust, onSwipe }); ext.current = { pose, selected, tilt, onSelect, onAdjust, onSwipe };
   useEffect(() => {
     const w = createWindowScene(host.current!, { shadows: true });
-    const suite = buildSuite(); const g = suite.group; g.scale.setScalar(0.44); g.position.set(0.02, -0.12, -0.55); g.rotation.y = -0.72; w.scene.add(g);
+    const suite = buildSuite(); const g = suite.group; g.scale.setScalar(0.44); g.position.set(0.02, -0.12, -0.55); g.rotation.y = -0.72; w.scene.add(g); let zoom = 1, zoomT = 1, z0 = 1;
     const sh = contactShadow(1.5, 1.5, 0.55); sh.position.set(0.02, -0.119, -0.5); w.scene.add(sh);
     const key = new THREE.DirectionalLight('#ffffff', 2.4); key.position.set(1.5, 3, 2); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 6; key.shadow.bias = -0.0004;
     Object.assign(key.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.5, far: 8 }); w.scene.add(key);
@@ -21,13 +22,14 @@ export default function Seat3D({ pose, selected, tilt, onSelect, onAdjust, onSwi
     w.onFrame(t => {
       const { pose: P, selected: S, tilt: T } = ext.current; w.setTilt(T);
       PARTS.forEach(k => { cur[k] += (P[k] - cur[k]) * 0.12; }); suite.setPose(cur);
-      PARTS.forEach(k => { const m = suite.partMats[k]; m.emissiveIntensity += ((k === S ? 0.2 + Math.sin(t * 3) * 0.07 : 0) - m.emissiveIntensity) * 0.15; });
-      g.rotation.y = -0.72 + Math.sin(t * 0.25) * 0.04;
+      suite.setHighlight(S, 0.55 + Math.sin(t * 2.4) * 0.25); tickMats(g, t);
+      g.rotation.y = -0.72 + Math.sin(t * 0.25) * 0.04; zoom += (zoomT - zoom) * 0.12; g.scale.setScalar(0.44 * zoom); g.position.set(0.02, -0.12 - (zoom - 1) * 0.12, -0.55 + (zoom - 1) * 0.3); sh.visible = zoom < 1.2;
     });
     w.setGestures({
       onTap: (x, y) => { const h = w.pick(x, y, PARTS.flatMap(k => suite.parts[k]), false); const p = h?.object.userData.part as SeatPart | undefined; if (p) { ext.current.onSelect(p); try { navigator.vibrate?.(8); } catch {} } },
       onDragY: (dy, first) => { if (!first) ext.current.onAdjust?.(-dy / 220); },
       onSwipe: d => ext.current.onSwipe?.(d),
+      onPinch: (k, first) => { if (first) z0 = zoomT; else zoomT = Math.max(1, Math.min(2.6, z0 * k)); },
     });
     return () => w.dispose();
   }, []);

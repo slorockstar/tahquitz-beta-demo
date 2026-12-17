@@ -4,6 +4,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { createWindowScene, contactShadow, type Tilt } from './holo3d';
+import { tickMats } from './holoMat';
 import { buildSuite } from './suiteModel';
 
 const WARM = new THREE.Color('#ffc46b'), OFF = new THREE.Color('#2a2c31');
@@ -14,7 +15,7 @@ export default function Lights3D({ levels, sel, tilt, onSelect, onAdjust, onSwip
   useEffect(() => {
     const w = createWindowScene(host.current!, { shadows: true, exposure: 1.15 });
     w.scene.environmentIntensity = 0.25;
-    const suite = buildSuite(); const g = suite.group; g.scale.setScalar(0.44); g.position.set(0.02, -0.12, -0.55); g.rotation.y = -0.72; w.scene.add(g);
+    const suite = buildSuite(); const g = suite.group; g.scale.setScalar(0.44); g.position.set(0.02, -0.12, -0.55); g.rotation.y = -0.72; w.scene.add(g); let zoom = 1, zoomT = 1, z0 = 1;
     const sh = contactShadow(1.5, 1.5, 0.6); sh.position.set(0.02, -0.119, -0.5); w.scene.add(sh);
     const fill = new THREE.HemisphereLight('#9fb6ff', '#0a0c20', 0.35); w.scene.add(fill);
     const toWorld = (v: THREE.Vector3) => g.localToWorld(v.clone());
@@ -37,6 +38,8 @@ export default function Lights3D({ levels, sel, tilt, onSelect, onAdjust, onSwip
     const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!; const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,220,160,.9)'); gr.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); w.scene.add(halo);
     const haloAt = [readPos, toWorld(new THREE.Vector3(0, 1.25, -1.15)), tablePos];
+    // everything lives in one group so a pinch zooms the whole lit room together
+    const world = new THREE.Group(); [...w.scene.children].forEach(c => world.add(c)); w.scene.add(world);
     const cur = [0, 0, 0];
     w.onFrame(t => {
       const { levels: L, sel: S, tilt: T } = ext.current; w.setTilt(T);
@@ -44,13 +47,15 @@ export default function Lights3D({ levels, sel, tilt, onSelect, onAdjust, onSwip
       read.intensity = cur[0] * 6; lampM.emissiveIntensity = cur[0] * 4; lampM.emissive.copy(OFF).lerp(WARM, cur[0]);
       amb.intensity = cur[1] * 3; stripM.emissiveIntensity = 0.3 + cur[1] * 4; stripM.emissive.copy(OFF).lerp(WARM, Math.min(1, cur[1] * 1.3));
       table.intensity = cur[2] * 1.5; globeM.emissiveIntensity = cur[2] * 4; globeM.emissive.copy(OFF).lerp(WARM, cur[2]);
-      fill.intensity = 0.15 + (cur[0] + cur[1] + cur[2]) * 0.08;
+      fill.intensity = 0.15 + (cur[0] + cur[1] + cur[2]) * 0.08; tickMats(g, t);
+      zoom += (zoomT - zoom) * 0.12; world.scale.setScalar(zoom); world.position.set(0.02 * (1 - zoom), 0.1 * (1 - zoom), -0.55 * (1 - zoom) + (zoom - 1) * 0.3);
       halo.position.lerp(haloAt[S], 0.15); halo.scale.setScalar(0.18 + cur[S] * 0.12 + Math.sin(t * 2.4) * 0.015); (halo.material as THREE.SpriteMaterial).opacity = 0.25 + cur[S] * 0.5;
     });
     w.setGestures({
       onTap: (x, y) => { const h = w.pick(x, y, [readHead, strip, tLamp], false); if (h) { ext.current.onSelect?.(h.object.userData.light); try { navigator.vibrate?.(8); } catch {} } },
       onDragY: (dy, first) => { if (!first) ext.current.onAdjust?.(-dy / 220); },
       onSwipe: d => ext.current.onSwipe?.(d),
+      onPinch: (k, first) => { if (first) z0 = zoomT; else zoomT = Math.max(1, Math.min(2.6, z0 * k)); },
     });
     return () => w.dispose();
   }, []);

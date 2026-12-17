@@ -61,7 +61,7 @@ export default function Dial({ onTurn, onPress }: { onTurn: (steps: number) => v
       <div className={s.donut} />
       <div className={s.groove} />
       {Array.from({ length: TICKS }, (_, i) => <i key={i} className={`${s.tick} ${i === activeTick ? s.tickOn : ''}`} style={{ transform: `rotate(${i * (360 / TICKS)}deg) translateY(-25.9cqw)` }} />)}
-      <span className={`${s.notch} ${s.nTop} ${lit === 'menu' ? s.notchLit : ''}`}><svg viewBox="0 0 24 24"><path d="M7 9h10M7 15h10" /></svg></span>
+      <span className={`${s.notch} ${s.nTop} ${s.notchMenu} ${lit === "menu" ? s.notchLit : ""}`}>Menu</span>
       <span className={`${s.notch} ${s.nL} ${lit === 'prev' ? s.notchLit : ''}`}><svg viewBox="0 0 24 24"><path d="M14 7l-5 5 5 5" /></svg></span>
       <span className={`${s.notch} ${s.nR} ${lit === 'next' ? s.notchLit : ''}`}><svg viewBox="0 0 24 24"><path d="M10 7l5 5-5 5" /></svg></span>
       <span className={`${s.notch} ${s.nB} ${lit === 'play' || lit === 'crew' ? s.notchLit : ''}`}><svg viewBox="0 0 24 24"><path d="M9 7.5v9l7-4.5z" /></svg></span>

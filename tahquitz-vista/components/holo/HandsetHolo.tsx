@@ -249,7 +249,7 @@ export default function HandsetHolo() {
         {flash && <div className={s.flash} key={flash}>{flash}</div>}
 
         {burst && <div className={`${s.burst} ${burst.toward ? s.toward : s.away}`} key={burst.key}>
-          {burst.orbs.map((o, i) => <i key={i} style={{ left: `${o.x0}%`, top: `${o.y0}%`, width: o.s, height: o.s, margin: -o.s / 2, background: `radial-gradient(circle at 35% 30%, #fff8, ${o.c} 45%, ${o.c}00 72%)`, animationDelay: `${o.d}ms`, ['--dx' as any]: `${o.x1 - o.x0}cqw`, ['--dy' as any]: `${o.y1 - o.y0}cqh` }} />)}
+          {burst.orbs.map((o, i) => <i key={i} style={{ left: `${o.x0}%`, top: `${o.y0}%`, width: o.s, height: o.s, margin: -o.s / 2, background: `radial-gradient(circle at 34% 28%, rgba(255,255,255,.95), rgba(255,255,255,0) 22%), radial-gradient(circle, rgba(255,255,255,.55) 1px, transparent 1.6px) 0 0 / 9px 9px, conic-gradient(from ${i * 47}deg, #00AFCB, #7a5cff, #ff8fd8, #7fe3ff, #00AFCB)`, animationDelay: `${o.d}ms`, ['--dx' as any]: `${o.x1 - o.x0}cqw`, ['--dy' as any]: `${o.y1 - o.y0}cqh` }} />)}
         </div>}
 
         <div className={s.hint}>{menu ? 'Turn · centre to open' : crewOpen ? 'Tilt to look around' : gestureHint[screen]}</div>

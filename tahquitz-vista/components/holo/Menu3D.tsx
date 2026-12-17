@@ -5,6 +5,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { createWindowScene, type Tilt } from './holo3d';
+import { iriMat, tickMats } from './holoMat';
 
 const PATHS: Record<string, string[]> = {
   home: ['M12 4a8 8 0 1 0 0.01 0Z', 'M4 12h16', 'M12 4c3 3 3 13 0 16', 'M12 4c-3 3-3 13 0 16'],
@@ -37,8 +38,11 @@ export default function Menu3D({ ids, index, tilt, onIndex, onChoose }: { ids: s
     const rim = new THREE.DirectionalLight('#bfe9ff', 1.2); rim.position.set(1.5, -0.5, -1); w.scene.add(rim);
     const N = ids.length, C = new THREE.Vector3(0, 0.3, 0), STEP = 0.36;
     const spheres = ids.map((id, i) => {
-      const mat = new THREE.MeshPhysicalMaterial({ map: sphereTex(id), roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.05, sheen: 0.4, sheenColor: new THREE.Color(WORLD[id]?.[2] ?? '#fff'), iridescence: 0.35, iridescenceIOR: 1.3, transparent: true });
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 64, 48), mat); m.userData.i = i;
+      // same language as the home globe: a see-through iridescent glass shell with a skin of glowing dots
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 64, 48), iriMat({ base: 0.05, rim: 0.95 })); m.userData.i = i;
+      const pts: number[] = []; const ga = Math.PI * (3 - Math.sqrt(5)); for (let k = 0; k < 420; k++) { const y = 1 - (k / 419) * 2, r = Math.sqrt(1 - y * y), th = ga * k; pts.push(Math.cos(th) * r * 0.086, y * 0.086, Math.sin(th) * r * 0.086); }
+      const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      m.add(new THREE.Points(dg, new THREE.PointsMaterial({ color: '#cfefff', size: 0.0035, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })));
       const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(id), transparent: true, depthWrite: false, depthTest: false })); icon.scale.setScalar(0.085); icon.renderOrder = 5; m.add(icon);
       // start at a screen edge, stretched like a drop
       const side = i % 2 ? 1 : -1;
@@ -48,7 +52,7 @@ export default function Menu3D({ ids, index, tilt, onIndex, onChoose }: { ids: s
     let rot = ext.current.index; const T0 = performance.now() / 1000;
     const target = new THREE.Vector3();
     w.onFrame(t => {
-      const { index: I, tilt: Ti } = ext.current; w.setTilt(Ti);
+      const { index: I, tilt: Ti } = ext.current; w.setTilt(Ti); tickMats(w.scene, t);
       let tg = I; while (tg - rot > N / 2) tg -= N; while (tg - rot < -N / 2) tg += N; rot += (tg - rot) * 0.14;
       const since = performance.now() / 1000 - T0;
       spheres.forEach((s, i) => {
@@ -65,7 +69,7 @@ export default function Menu3D({ ids, index, tilt, onIndex, onChoose }: { ids: s
         const sx = dir ? 1 + sp * 0.9 : 1 - sp * 0.35, sy = dir ? 1 - sp * 0.35 : 1 + sp * 0.9;
         s.m.scale.set(Math.max(0.01, s.sc * sx), Math.max(0.01, s.sc * sy), Math.max(0.01, s.sc));
         s.m.rotation.y = t * 0.25 + i; s.m.visible = s.sc > 0.02;
-        (s.m.material as THREE.MeshPhysicalMaterial).opacity = 0.55 + f * 0.45; (s.icon.material as THREE.SpriteMaterial).opacity = 0.45 + f * 0.55;
+        (s.m.material as THREE.ShaderMaterial).uniforms.uBoost.value = f * 0.6; (s.icon.material as THREE.SpriteMaterial).opacity = 0.45 + f * 0.55;
       });
     });
     w.setGestures({

@@ -67,6 +67,7 @@ export default function CrewCabin3D({ k, arrived, tilt }: { k: number; arrived: 
       gl.load('/holo/anna/anna_bow.glb', b => { if (b.animations[0] && mixer) { bowA = mixer.clipAction(inPlace(b.animations[0])); bowA.setLoop(THREE.LoopOnce, 1); bowA.clampWhenFinished = true; } }, undefined, () => {});
     }, undefined, () => {});
     let bowed = false, lastT = 0;
+    const FOCUS = new THREE.Vector3(0, 0.3, -0.2), FOCUS_POD = new THREE.Vector3(-1.3, 0.45, 0.45);
     // path: galley → aisle → stops beside 1A, facing it
     const PATH = [new THREE.Vector3(0.0, 0, -1.75), new THREE.Vector3(-0.88, 0, -1.3), new THREE.Vector3(-0.88, 0, 0.45), new THREE.Vector3(-0.98, 0, 0.6)];
     const lens = PATH.slice(1).map((p, i) => p.distanceTo(PATH[i])), tot = lens.reduce((a, b) => a + b, 0);
@@ -91,7 +92,12 @@ export default function CrewCabin3D({ k, arrived, tilt }: { k: number; arrived: 
       }
       lastT = t;
       (ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + Math.sin(t * (A ? 8 : 2.5)) * 0.3;
-      cabin.rotation.y = -0.35 + Math.sin(t * 0.15) * 0.03;
+      // the camera drifts in toward your suite as Anna gets close, so the end frame matches the Seat view
+      const zk = THREE.MathUtils.smoothstep(K, 0.15, 1), sc = 0.29 + zk * 0.26;
+      cabin.rotation.y = -0.35 - zk * 0.25 + Math.sin(t * 0.15) * 0.03; cabin.rotation.x = 0.55 - zk * 0.15;
+      cabin.scale.setScalar(sc); const keep = cabin.position.clone(); cabin.position.set(0, 0, 0); cabin.updateMatrixWorld(true);
+      const fp = cabin.localToWorld(FOCUS.clone().lerp(FOCUS_POD, zk)); const want = new THREE.Vector3(0, -0.02, -0.8 + zk * 0.15).sub(fp);
+      cabin.position.copy(keep.lerp(want, 0.08));
     });
     return () => w.dispose();
   }, []);
