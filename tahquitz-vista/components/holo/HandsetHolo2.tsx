@@ -108,7 +108,8 @@ export default function HandsetHolo2() {
   const [lSel, setLSel] = useState(0); const [levels, setLevels] = useState([0.8, 0.35, 0.55]); const last = useRef([0.8, 0.35, 0.55]);
   const [part, setPart] = useState<SeatPart>('seatback'); const [pose, setPose] = useState<SeatPose>(PRESETS[0].pose); const [preset, setPreset] = useState(0);
   const [flash, setFlash] = useState<string | null>(null);
-  const [volume, setVolume] = useState(0.6);
+  const [shade, setShade] = useState(0.25); // left edge: window shade (0 clear → 1 dark)
+  const [temp, setTemp] = useState(0.45);   // right edge: temperature (0 = 18°C → 1 = 26°C)
   // the time-to-destination stroke travels slowly; tilting the phone speeds it up
   const labelRef = useRef<HTMLDivElement>(null); const tiltRef = useRef({ x: 0, y: 0 });
   useEffect(() => { let a = 0, last = performance.now(), id = 0; const f = (now: number) => { const dt = (now - last) / 1000; last = now; const T = tiltRef.current; a = (a + dt * (40 + Math.min(260, (Math.abs(T.x) + Math.abs(T.y)) * 9))) % 360; labelRef.current?.style.setProperty('--eta', `${a}deg`); id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, []);
@@ -171,6 +172,13 @@ export default function HandsetHolo2() {
       return;
     }
     const nav = e === 'prev' ? -1 : e === 'next' ? 1 : 0;
+    const playingKind: 'audio' | 'video' | null = audio.playing != null ? 'audio' : video.playing != null ? 'video' : null;
+    if (e === 'center' && playingKind && screen !== playingKind) {
+      if (playingKind === 'audio') setAudio(a => ({ ...a, open: true }));
+      else setVideo(v => ({ ...v, open: true }));
+      go(playingKind);
+      return;
+    }
     if (isMedia) { if (nav) stepItem(nav); if (e === 'center') openMedia(); if (e === 'play') mSet(m => ({ ...m, open: true, playing: m.playing == null ? m.track : null })); return; }
     switch (screen) {
       case 'home': if (e === 'center') { setZoom(3.5); setMapOn(true); } break;
@@ -242,9 +250,13 @@ export default function HandsetHolo2() {
           <div className={s.menuLabel} key={ring}>{RING[ring].label}</div>
         </div>}
 
-        {/* pull either screen edge to peel over to the neighbouring section */}
-        {/* screen edges = quick up/down controls: left volume, right reading light */}
-        {!menu && !crewOpen && !mapOn && <EdgeLevers volume={volume} light={levels[0]} onVolume={setVolume} onLight={v => setLevels(L => [v, L[1], L[2]])} />}
+        {/* screen edges: up/down = window shade (left) & temperature (right); quick inward drag = Flight (left) & next section (right) */}
+        {!menu && !crewOpen && !mapOn && (() => {
+          const order: Screen[] = ['home', 'video', 'audio', 'lights', 'seat'];
+          const nextScreen = order[(order.indexOf(screen) + 1) % order.length];
+          const nextLabel = RING.find(r => r.id === nextScreen)!.label;
+          return <EdgeLevers shade={shade} temp={temp} nextLabel={nextLabel} onShade={setShade} onTemp={setTemp} onHome={() => go('home')} onNext={() => go(nextScreen)} />;
+        })()}
 
         {/* the map is warmed up (hidden) once you start zooming in, then cross-fades in on hand-over */}
         {screen === 'home' && (mapOn || zoom > 1.8) && <HoloMap key={globeKey} active={mapOn} start={PLANE} nudge={nudge} onExit={() => { mapCool.current = Date.now() + 1500; setMapOn(false); setZoom(2.2); setGlobeKey(k => k + 1); }} />}
