@@ -57,7 +57,8 @@ export default function CrewCabin3D({ k, arrived, tilt, since, dur = 7 }: { k: n
     // The simple figure stands in until she has loaded.
     let mixer: THREE.AnimationMixer | null = null, walkA: THREE.AnimationAction | null = null, bowA: THREE.AnimationAction | null = null;
     const gl = new GLTFLoader();
-    const inPlace = (c: THREE.AnimationClip) => { c.tracks = c.tracks.filter(tr => !/Hips.*\.position$/i.test(tr.name)); return c; };
+    // keep the natural up-down bob and hip sway of the capture, only remove forward travel (we move her along the aisle)
+    const inPlace = (c: THREE.AnimationClip) => { c.tracks.forEach(tr => { if (/Hips.*\.position$/i.test(tr.name)) { const v = tr.values, z0 = v[2]; for (let i = 0; i < v.length; i += 3) { v[i] *= 0.35; v[i + 2] = z0; } } }); return c; };
     gl.load('/holo/anna/anna_walk.glb', g => {
       const obj = g.scene; obj.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; const mt = m.material as THREE.MeshStandardMaterial; mt.roughness = 0.7; mt.metalness = 0; } });
       const box = new THREE.Box3().setFromObject(obj); obj.scale.multiplyScalar(1.65 / ((box.max.y - box.min.y) || 1));
@@ -84,7 +85,7 @@ export default function CrewCabin3D({ k, arrived, tilt, since, dur = 7 }: { k: n
       // progress from real time every frame (not the 10 Hz UI clock) — no stepping
       const raw = E.since != null ? (Date.now() - E.since) / 1000 / (E.dur ?? 7) : E.k; const K = ease(raw), A = raw >= 1;
       const { p, dir } = at(K); const dt0 = Math.max(1e-3, t - lastT); const speed = p.distanceTo(crew.position) / dt0; crew.position.copy(p);
-      gait += ((A ? 0 : Math.min(1.25, speed / 1.0)) - gait) * 0.08; // feet match how fast she actually moves
+      gait += ((A ? 0 : Math.min(1.0, speed / 1.15)) - gait) * 0.05; // feet match how fast she actually moves
       const yaw = A ? -Math.PI / 2 : Math.atan2(dir.x, dir.z); if (!haveYaw) { smoothYaw = yaw; haveYaw = true; }
       let dy = yaw - smoothYaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; smoothYaw += dy * 0.06; crew.rotation.y = smoothYaw;
       const walking = !A && K > 0 && K < 1, ph = t * 9, sw = walking ? Math.sin(ph) * 0.5 : 0;
@@ -100,11 +101,11 @@ export default function CrewCabin3D({ k, arrived, tilt, since, dur = 7 }: { k: n
       lastT = t;
       (ring.material as THREE.MeshBasicMaterial).opacity = 0.5 + Math.sin(t * (A ? 8 : 2.5)) * 0.3;
       // the camera drifts in toward your suite as Anna gets close, so the end frame matches the Seat view
-      const zk = THREE.MathUtils.smoothstep(K, 0.15, 1), sc = 0.29 + zk * 0.26;
+      const zk = THREE.MathUtils.smoothstep(K, 0.0, 0.7), sc = 0.29 + zk * 0.36; // glide in onto your suite early, so the eye rests on the seat
       cabin.rotation.y = -0.35 - zk * 0.25 + Math.sin(t * 0.15) * 0.03; cabin.rotation.x = 0.55 - zk * 0.15;
       cabin.scale.setScalar(sc); const keep = cabin.position.clone(); cabin.position.set(0, 0, 0); cabin.updateMatrixWorld(true);
       const fp = cabin.localToWorld(FOCUS.clone().lerp(FOCUS_POD, zk)); const want = new THREE.Vector3(0, -0.02, -0.8 + zk * 0.15).sub(fp);
-      cabin.position.copy(keep.lerp(want, 0.08));
+      cabin.position.copy(keep.lerp(want, 0.05));
     });
     return () => w.dispose();
   }, []);
