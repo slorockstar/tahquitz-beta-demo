@@ -30,7 +30,8 @@ export default function GooTransition({ ox, oy, seed, dur = 1300 }: { ox: number
         const depth = Math.min(1, (f - 1) / 6);
         // deep navy core → Lufthansa blue → cool cyan rim, a breath of violet across the diagonal
         const v = 0.5 + 0.5 * Math.sin((xn + yn) * 3 + now / 400);
-        d[k] = 12 + 30 * edge + 40 * v * (1 - depth) * 0.4; d[k + 1] = 30 + 120 * edge * 0.8 + 40 * (1 - depth); d[k + 2] = 110 + 120 * edge + 30 * (1 - depth);
+        // dark theme: near-black navy body, a faint cool-cyan rim, a whisper of violet drifting across
+        d[k] = 4 + 26 * edge * 0.6 + 14 * v * (1 - depth) * 0.3; d[k + 1] = 8 + 70 * edge * 0.55 + 10 * (1 - depth); d[k + 2] = 26 + 110 * edge * 0.6 + 22 * (1 - depth);
         d[k + 3] = Math.min(255, (f - 0.85) / 0.25 * 255) * fade; } }
       g.putImageData(img, 0, 0);
       if (t < 1) raf = requestAnimationFrame(frame);
@@ -38,5 +39,5 @@ export default function GooTransition({ ox, oy, seed, dur = 1300 }: { ox: number
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={cv} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 20, pointerEvents: 'none', filter: 'blur(1.5px) saturate(1.2)' }} aria-hidden />;
+  return <canvas ref={cv} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', zIndex: 20, pointerEvents: 'none', filter: 'blur(1.5px)' }} aria-hidden />;
 }
