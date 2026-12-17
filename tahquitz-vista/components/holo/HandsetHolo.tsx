@@ -97,6 +97,9 @@ export default function HandsetHolo() {
   const [lSel, setLSel] = useState(0); const [levels, setLevels] = useState([0.8, 0.35, 0.55]); const last = useRef([0.8, 0.35, 0.55]);
   const [part, setPart] = useState<SeatPart>('seatback'); const [pose, setPose] = useState<SeatPose>(PRESETS[0].pose); const [preset, setPreset] = useState(0);
   const [flash, setFlash] = useState<string | null>(null);
+  // the time-to-destination stroke travels slowly; tilting the phone speeds it up
+  const labelRef = useRef<HTMLDivElement>(null); const tiltRef = useRef({ x: 0, y: 0 });
+  useEffect(() => { let a = 0, last = performance.now(), id = 0; const f = (now: number) => { const dt = (now - last) / 1000; last = now; const T = tiltRef.current; a = (a + dt * (40 + Math.min(260, (Math.abs(T.x) + Math.abs(T.y)) * 9))) % 360; labelRef.current?.style.setProperty('--eta', `${a}deg`); id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, []);
   const flashT = useRef<any>(null);
   const say = (m: string) => { setFlash(m); clearTimeout(flashT.current); flashT.current = setTimeout(() => setFlash(null), 1200); };
 
@@ -115,6 +118,7 @@ export default function HandsetHolo() {
     return () => { removeEventListener('deviceorientation', ori); removeEventListener('mousemove', mouse); };
   }, []);
 
+  tiltRef.current = tilt;
   const go = useCallback((to: Screen) => {
     setMenu(false); if (to === screen) return;
     const b = makeBurst(); setBurst(b);
@@ -202,7 +206,7 @@ export default function HandsetHolo() {
         </div>
 
         {/* one quiet label at the top */}
-        {!crewOpen && !menu && <div className={s.label} key={`${screen}-${label[screen][0]}`}><span>{label[screen][0]}</span><b>{label[screen][1]}</b></div>}
+        {!crewOpen && !menu && <div ref={labelRef} className={`${s.label} ${screen === 'home' ? s.labelEta : ''}`} key={`${screen}-${label[screen][0]}`}><span>{label[screen][0]}</span><b>{label[screen][1]}</b></div>}
 
         {/* media info card (glass) */}
         {isMedia && !menu && !crewOpen && <div className={`${s.info} ${m.open ? s.infoOpen : ''}`}>

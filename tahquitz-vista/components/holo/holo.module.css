@@ -554,3 +554,16 @@
   background: conic-gradient(from var(--ring), rgba(255,255,255,.1), rgba(127,227,255,.95) 50deg, rgba(167,139,255,.95) 100deg, rgba(255,143,216,.9) 150deg, rgba(255,255,255,.1) 200deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: ringRun 4s linear infinite; }
 .avatar { background: none !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.7) !important; color: #fff; }
+
+/* =========== v13 =========== */
+/* header: flat — only the time-to-destination label carries the holographic stroke (speed driven by tilt) */
+.pill::before, .fullBtn::before, .label::before { display: none !important; }
+.pill, .fullBtn, .label { background: rgba(255,255,255,.06) !important; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.22) !important; }
+.labelEta::before { display: block !important; content: '' !important; animation: none !important; padding: 1.3px !important;
+  background: conic-gradient(from var(--eta, 0deg), rgba(255,255,255,.06) 0deg, rgba(127,227,255,.95) 50deg, rgba(157,180,255,.9) 100deg, rgba(200,184,255,.8) 140deg, rgba(255,255,255,.06) 190deg, rgba(255,255,255,.06) 360deg) !important; }
+.labelEta { box-shadow: none !important; }
+/* peel: mature dark-glass spheres */
+.peelOrb i { background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.75), rgba(255,255,255,0) 30%), radial-gradient(circle at 50% 60%, #0d1d66, #050c33) !important;
+  box-shadow: inset 0 0 0 1.2px rgba(127,227,255,.7), 0 8px 16px -6px rgba(0,0,0,.6) !important; }
+.peelOrbOn i { box-shadow: inset 0 0 0 1.6px #bff3ff, 0 0 22px rgba(127,227,255,.55) !important; }
+.peelSvg { filter: drop-shadow(0 14px 28px rgba(0,0,0,.55)); }

@@ -40,9 +40,8 @@ export default function Menu3D({ ids, index, tilt, onIndex, onChoose }: { ids: s
     const spheres = ids.map((id, i) => {
       // same language as the home globe: a see-through iridescent glass shell with a skin of glowing dots
       const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 64, 48), iriMat({ base: 0.05, rim: 0.95 })); m.userData.i = i;
-      const pts: number[] = []; const ga = Math.PI * (3 - Math.sqrt(5)); for (let k = 0; k < 420; k++) { const y = 1 - (k / 419) * 2, r = Math.sqrt(1 - y * y), th = ga * k; pts.push(Math.cos(th) * r * 0.086, y * 0.086, Math.sin(th) * r * 0.086); }
-      const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      m.add(new THREE.Points(dg, new THREE.PointsMaterial({ color: '#cfefff', size: 0.0035, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })));
+      // dark glossy core inside the iridescent shell — deep and calm, no dots
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.08, 48, 32), new THREE.MeshPhysicalMaterial({ color: '#0a1446', roughness: 0.15, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.6, iridescenceIOR: 1.3 })); m.add(core);
       const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(id), transparent: true, depthWrite: false, depthTest: false })); icon.scale.setScalar(0.085); icon.renderOrder = 5; m.add(icon);
       // start at a screen edge, stretched like a drop
       const side = i % 2 ? 1 : -1;
