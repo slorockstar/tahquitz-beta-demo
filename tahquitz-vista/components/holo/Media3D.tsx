@@ -18,10 +18,11 @@ export default function Media3D({ arts, index, video, tilt, onIndex, onOpen }: {
     const spine = new THREE.MeshStandardMaterial({ color: '#15182a', roughness: 0.6 });
     const covers = arts.map((src, i) => {
       const tex = loader.load(src); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      const front = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.55, clearcoat: 0.15, clearcoatRoughness: 0.4, envMapIntensity: 0.4 });
-      const m = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.018), [spine, spine, spine, spine, front, spine]); m.userData.i = i;
+      const front = new THREE.MeshBasicMaterial({ map: tex, transparent: true }); // true colours, no lighting wash
+      const side = new THREE.MeshStandardMaterial({ color: '#15182a', roughness: 0.6, transparent: true });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.018), [side, side, side, side, front, side]); m.userData.i = i;
       const sh = contactShadow(W * 1.4, 0.25, 0.4); sh.position.y = -H / 2 - 0.06; m.add(sh); sh.rotation.x = -Math.PI / 2;
-      w.scene.add(m); return { m, sh, p: new THREE.Vector3(i * 0.5, Y, -1), r: 0 };
+      w.scene.add(m); return { m, sh, front, side, op: 1, p: new THREE.Vector3(i * 0.5, Y, -1), r: 0 };
     });
     w.onFrame(t => {
       const { index: I, tilt: T } = ext.current; w.setTilt(T);
@@ -30,7 +31,9 @@ export default function Media3D({ arts, index, video, tilt, onIndex, onOpen }: {
         const tx = d === 0 ? 0 : Math.sign(d) * (0.3 + (ad - 1) * 0.12), tz = d === 0 ? 0.12 : -0.4 - ad * 0.2, ry = d === 0 ? Math.sin(t * 0.6) * 0.06 : -Math.sign(d) * 1.05;
         c.p.set(tx, Y + (d === 0 ? Math.sin(t * 1.2) * 0.012 : 0), tz);
         c.m.position.lerp(c.p, 0.14); c.r += (ry - c.r) * 0.14; c.m.rotation.y = c.r;
-        c.m.visible = ad <= 5; (c.sh.material as THREE.MeshBasicMaterial).opacity = d === 0 ? 0.5 : 0.25;
+        // the chosen cover is fully solid; neighbours fade the further out they sit
+        const to = d === 0 ? 1 : Math.max(0, 0.7 - (ad - 1) * 0.2); c.op += (to - c.op) * 0.15; c.front.opacity = c.op; c.side.opacity = c.op; c.front.depthWrite = c.op > 0.98; c.m.renderOrder = d === 0 ? 2 : 0;
+        c.m.visible = ad <= 5 && c.op > 0.02; (c.sh.material as THREE.MeshBasicMaterial).opacity = d === 0 ? 0.5 : 0.25;
       });
     });
     w.setGestures({
