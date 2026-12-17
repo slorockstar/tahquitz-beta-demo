@@ -209,7 +209,7 @@ export default function HandsetHolo() {
 
         {/* the whole screen is one 3D window */}
         <div className={`${s.scene} ${s[enter]} ${menu || crewOpen ? s.recede : ''}`} key={screen}>
-          {screen === 'home' && <HoloGlobe key={globeKey} from={LAX.ll} to={HAM.ll} progress={PROGRESS} zoom={zoom} tilt={tilt} onZoom={z => { setZoom(z); if (z >= 3.4 && Date.now() > mapCool.current) { setZoom(3.5); setMapOn(true); } }} />}
+          {screen === 'home' && <div className={`${s.globeWrap} ${mapOn ? s.globeOut : ''}`}><HoloGlobe key={globeKey} from={LAX.ll} to={HAM.ll} progress={PROGRESS} zoom={zoom} tilt={tilt} onZoom={z => { setZoom(z); if (z >= 3.4 && Date.now() > mapCool.current) { setZoom(3.5); setMapOn(true); } }} /></div>}
           {isMedia && <Media3D key={screen} video={screen === 'video'} arts={(screen === 'video' ? VIDEO : AUDIO).map(x => x.art)} index={m.idx} tilt={tilt} onIndex={i => mSet(v => ({ ...v, idx: i, open: false, track: 0 }))} onOpen={openMedia} />}
           {screen === 'lights' && <Lights3D levels={levels} sel={lSel} tilt={tilt} onSelect={setLSel} onAdjust={adjust} onSwipe={d => setLSel(i => (i + d + 3) % 3)} />}
           {screen === 'seat' && <Seat3D pose={pose} selected={part} tilt={tilt} onSelect={setPart} onAdjust={adjust} onSwipe={d => setPart(p => PARTS[(PARTS.indexOf(p) + d + PARTS.length) % PARTS.length])} />}
@@ -242,7 +242,8 @@ export default function HandsetHolo() {
         {/* pull either screen edge to peel over to the neighbouring section */}
         {!menu && !crewOpen && !mapOn && <EdgePeel items={RING.filter(r => r.id !== 'crew').map(r => ({ id: r.id, label: r.label }))} current={screen} onPick={id => go(id as Screen)} />}
 
-        {screen === 'home' && mapOn && <HoloMap start={PLANE} nudge={nudge} onExit={() => { mapCool.current = Date.now() + 1500; setMapOn(false); setZoom(2.2); setGlobeKey(k => k + 1); }} />}
+        {/* the map is warmed up (hidden) once you start zooming in, then cross-fades in on hand-over */}
+        {screen === 'home' && (mapOn || zoom > 1.8) && <HoloMap key={globeKey} active={mapOn} start={PLANE} nudge={nudge} onExit={() => { mapCool.current = Date.now() + 1500; setMapOn(false); setZoom(2.2); setGlobeKey(k => k + 1); }} />}
 
         {crewOpen && crewAt != null && <div className={s.crewView}>
           <CrewCabin3D k={clock.k} arrived={clock.arrived} tilt={tilt} since={crewAt} dur={7} />
