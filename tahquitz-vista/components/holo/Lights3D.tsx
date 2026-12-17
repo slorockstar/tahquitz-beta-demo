@@ -34,6 +34,8 @@ export default function Lights3D({ levels, sel, tilt, onSelect, onAdjust, onSwip
     const globeM = new THREE.MeshPhysicalMaterial({ color: '#fff', roughness: 0.15, emissive: WARM.clone(), emissiveIntensity: 0 });
     const tLamp = new THREE.Mesh(new THREE.SphereGeometry(0.03, 32, 20), globeM); tLamp.position.copy(tablePos); tLamp.userData.light = 2; w.scene.add(tLamp);
     const table = new THREE.PointLight('#ffb35c', 0, 1.2, 1.6); table.position.copy(tablePos).add(new THREE.Vector3(0, 0.04, 0)); w.scene.add(table);
+    const hitM = new THREE.MeshBasicMaterial({ visible: false });
+    const hits = [readPos, toWorld(new THREE.Vector3(0, 1.25, -1.15)), tablePos].map((p, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), hitM); m.position.copy(p); m.userData.light = i; w.scene.add(m); return m; });
     // a soft halo marks the chosen light
     const haloTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!; const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,220,160,.9)'); gr.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); w.scene.add(halo);
@@ -56,11 +58,11 @@ export default function Lights3D({ levels, sel, tilt, onSelect, onAdjust, onSwip
       halo.position.lerp(haloAt[S], 0.15); halo.scale.setScalar(0.18 + cur[S] * 0.12 + Math.sin(t * 2.4) * 0.015); (halo.material as THREE.SpriteMaterial).opacity = 0.25 + cur[S] * 0.5;
     });
     w.setGestures({
-      onTap: (x, y) => { const h = w.pick(x, y, [readHead, strip, tLamp], false); if (h) { ext.current.onSelect?.(h.object.userData.light); try { navigator.vibrate?.(8); } catch {} } },
-      // touch a lamp and drag up/down to dim it; drag sideways anywhere to turn the suite
-      onStart: (x, y) => { const h = w.pick(x, y, [readHead, strip, tLamp], false); grabLamp = !!h; if (h) ext.current.onSelect?.(h.object.userData.light); },
+      onTap: (x, y) => { const h = w.pick(x, y, hits, false); if (h) { ext.current.onSelect?.(h.object.userData.light); try { navigator.vibrate?.(8); } catch {} } },
+      // touch a lamp and drag up/down to dim it; drag anywhere else to turn and tilt the suite
+      onStart: (x, y) => { const h = w.pick(x, y, hits, false); grabLamp = !!h; if (h) ext.current.onSelect?.(h.object.userData.light); },
       onDragX: dx => { yawT += dx * 0.012; },
-      onDragY: (dy, first) => { if (first) return; ext.current.onAdjust?.(-dy / 220); /* up/down anywhere dims the chosen light */ },
+      onDragY: (dy, first) => { if (first) return; if (grabLamp) ext.current.onAdjust?.(-dy / 220); else pitchT = Math.max(-0.35, Math.min(0.6, pitchT + dy * 0.006)); },
       onPinch: (k, first) => { if (first) z0 = zoomT; else zoomT = Math.max(1, Math.min(2.6, z0 * k)); },
     });
     return () => w.dispose();
