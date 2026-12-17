@@ -18,7 +18,7 @@ export default function Media3D({ arts, index, video, tilt, onIndex, onOpen }: {
     const spine = new THREE.MeshStandardMaterial({ color: '#15182a', roughness: 0.6 });
     const covers = arts.map((src, i) => {
       const tex = loader.load(src); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      const front = new THREE.MeshBasicMaterial({ map: tex, transparent: true }); // true colours, no lighting wash
+      const front = new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }); // true colours, no lighting wash
       const side = new THREE.MeshStandardMaterial({ color: '#15182a', roughness: 0.6, transparent: true });
       const m = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.018), [side, side, side, side, front, side]); m.userData.i = i;
       const sh = contactShadow(W * 1.4, 0.25, 0.4); sh.position.y = -H / 2 - 0.06; m.add(sh); sh.rotation.x = -Math.PI / 2;
