@@ -575,3 +575,6 @@
 @keyframes gooSat { from { transform: translate(var(--dx), var(--dy)) scale(1.1); } to { transform: translate(0, 0) scale(.5); } }
 @keyframes gooGrow { from { transform: scale(.02); } to { transform: scale(1); } }
 @keyframes gooFade { 0%, 62% { opacity: 1; } 100% { opacity: 0; } }
+/* peel: grab anywhere along either edge, corners included */
+.peelEdge { top: 0 !important; bottom: 0 !important; width: 30px; }
+.peelEdge::after { top: 30%; bottom: 30%; }

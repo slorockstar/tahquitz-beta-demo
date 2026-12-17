@@ -26,9 +26,9 @@ export default function EdgePeel({ items, current, onPick }: { items: PeelItem[]
     const t = tgt.current, a = an.current; if (!t) return;
     const W = root.current?.clientWidth ?? 400;
     const tx = t.phase === 'commit' ? W * 1.25 : t.phase === 'back' ? 0 : t.x, to = t.phase === 'back' ? 0 : t.open || t.phase === 'commit' ? 1 : 0;
-    a.vx = (a.vx + (tx - a.x) * 0.16) * 0.72; a.x += a.vx;
-    a.vy = (a.vy + (t.y - a.y) * 0.2) * 0.7; a.y += a.vy;
-    a.vo = (a.vo + (to - a.o) * 0.14) * 0.72; a.o += a.vo;
+    a.vx = (a.vx + (tx - a.x) * 0.2) * 0.7; a.x += a.vx;
+    a.vy = (a.vy + (t.y - a.y) * 0.22) * 0.68; a.y += a.vy;
+    a.vo = (a.vo + (to - a.o) * 0.12) * 0.74; a.o += a.vo;
     force(n => n + 1);
     const settled = t.phase !== 'drag' && Math.abs(a.vx) < 0.3 && Math.abs(tx - a.x) < 1;
     if (settled) { tgt.current = null; force(n => n + 1); return; }
@@ -50,8 +50,9 @@ export default function EdgePeel({ items, current, onPick }: { items: PeelItem[]
   };
   const up = () => {
     const t = tgt.current; if (!t || t.phase !== 'drag') return;
-    if (t.open) { t.phase = 'commit'; if (t.hot !== cur) setTimeout(() => onPick(items[t.hot].id), 120); }
-    else t.phase = 'back';
+    // picking hands over to the page transition; the sheet melts back into the edge instead of sweeping across
+    if (t.open && t.hot !== cur) onPick(items[t.hot].id);
+    t.phase = 'back';
   };
 
   const t = tgt.current, a = an.current;
