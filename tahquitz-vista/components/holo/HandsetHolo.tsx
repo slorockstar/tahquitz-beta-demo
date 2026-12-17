@@ -10,6 +10,7 @@ import s from './holo.module.css';
 import Dial, { type DialEvent } from './Dial';
 import { makeTracks } from './Media';
 import HoloMap from './HoloMap';
+import EdgePeel from './EdgePeel';
 import { useCrewClock } from './CrewLive';
 import { PARTS, type SeatPart, type SeatPose } from './suiteModel';
 const Seat3D = dynamic(() => import('./Seat3D'), { ssr: false });
@@ -223,6 +224,10 @@ export default function HandsetHolo() {
           <Menu3D ids={RING.map(r => r.id)} index={ring} tilt={tilt} onIndex={setRing} onChoose={i => { const r = RING[i]; if (r.id === 'crew') callCrew(); else go(r.id); }} />
           <div className={s.menuLabel} key={ring}>{RING[ring].label}</div>
         </div>}
+
+        {/* pull either screen edge to peel over to the neighbouring section */}
+        {!menu && !crewOpen && !mapOn && (() => { const order: Screen[] = ['home', 'video', 'audio', 'lights', 'seat']; const i = order.indexOf(screen); const nm = (x: Screen) => RING.find(r => r.id === x)!.label;
+          return <EdgePeel prevLabel={i > 0 ? nm(order[i - 1]) : undefined} nextLabel={i < order.length - 1 ? nm(order[i + 1]) : undefined} onPrev={i > 0 ? () => go(order[i - 1]) : undefined} onNext={i < order.length - 1 ? () => go(order[i + 1]) : undefined} />; })()}
 
         {screen === 'home' && mapOn && <HoloMap start={PLANE} nudge={nudge} onExit={() => { setMapOn(false); setZoom(3); setGlobeKey(k => k + 1); }} />}
 
