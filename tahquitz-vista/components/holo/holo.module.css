@@ -567,3 +567,11 @@
   box-shadow: inset 0 0 0 1.2px rgba(127,227,255,.7), 0 8px 16px -6px rgba(0,0,0,.6) !important; }
 .peelOrbOn i { box-shadow: inset 0 0 0 1.6px #bff3ff, 0 0 22px rgba(127,227,255,.55) !important; }
 .peelSvg { filter: drop-shadow(0 14px 28px rgba(0,0,0,.55)); }
+/* gooey merge transition */
+.goo { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 20; pointer-events: none; animation: gooFade 1.25s ease both; }
+.goo circle { transform-box: fill-box; transform-origin: center; }
+.gooSat { animation: gooSat .75s cubic-bezier(.5,0,.3,1) both; }
+.gooMain { animation: gooGrow 1.05s cubic-bezier(.55,.05,.25,1) .18s both; }
+@keyframes gooSat { from { transform: translate(var(--dx), var(--dy)) scale(1.1); } to { transform: translate(0, 0) scale(.5); } }
+@keyframes gooGrow { from { transform: scale(.02); } to { transform: scale(1); } }
+@keyframes gooFade { 0%, 62% { opacity: 1; } 100% { opacity: 0; } }

@@ -123,8 +123,8 @@ export default function HandsetHolo() {
   const go = useCallback((to: Screen) => {
     setMenu(false); if (to === screen) return;
     const b = makeBurst(); setBurst(b);
-    setTimeout(() => { setScreen(to); setEnter(b.enter); setMapOn(false); setZoom(1); }, 430);
-    setTimeout(() => setBurst(x => (x?.key === b.key ? null : x)), 1300);
+    setTimeout(() => { setScreen(to); setEnter(b.enter); setMapOn(false); setZoom(1); }, 700);
+    setTimeout(() => setBurst(x => (x?.key === b.key ? null : x)), 1350);
   }, [screen]);
 
   const isMedia = screen === 'video' || screen === 'audio';
@@ -257,9 +257,20 @@ export default function HandsetHolo() {
         <button id="holo-full" className={s.fullBtn} onClick={toggleFull} aria-label="Full screen"><svg viewBox="0 0 24 24">{full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</svg></button>
         {flash && <div className={s.flash} key={flash}>{flash}</div>}
 
-        {burst && <div className={`${s.burst} ${burst.toward ? s.toward : s.away}`} key={burst.key}>
-          {burst.orbs.map((o, i) => <i key={i} style={{ left: `${o.x0}%`, top: `${o.y0}%`, width: o.s, height: o.s, margin: -o.s / 2, background: `radial-gradient(circle at 34% 28%, rgba(255,255,255,.95), rgba(255,255,255,0) 22%), conic-gradient(from ${i * 47}deg, #00AFCB, #7a5cff, #ff8fd8, #7fe3ff, #00AFCB)`, animationDelay: `${o.d}ms`, ['--dx' as any]: `${o.x1 - o.x0}cqw`, ['--dy' as any]: `${o.y1 - o.y0}cqh` }} />)}
-        </div>}
+        {/* transition: holographic drops drift together, merge (gooey) into one shape that swells over the screen */}
+        {burst && <svg className={s.goo} key={burst.key} viewBox="0 0 100 178" preserveAspectRatio="xMidYMid slice" aria-hidden>
+          <defs>
+            <filter id="gooF"><feGaussianBlur in="SourceGraphic" stdDeviation="3.2" result="b" /><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 26 -11" /></filter>
+            <linearGradient id="gooFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#0a2a8a" /><stop offset=".45" stopColor="#0c3fa8" /><stop offset=".7" stopColor="#2a7fd0" /><stop offset="1" stopColor="#5a4bd6" /></linearGradient>
+            <radialGradient id="gooShine" cx=".35" cy=".3" r=".7"><stop offset="0" stopColor="#bff3ff" stopOpacity=".35" /><stop offset="1" stopColor="#bff3ff" stopOpacity="0" /></radialGradient>
+          </defs>
+          <g filter="url(#gooF)" fill="url(#gooFill)">
+            <circle className={s.gooMain} cx={burst.orbs[0].x0} cy={burst.orbs[0].y0 * 1.78} r="110" />
+            {burst.orbs.map((o, i) => <circle key={i} className={s.gooSat} cx={burst.orbs[0].x0} cy={burst.orbs[0].y0 * 1.78} r={4 + (o.s / 300) * 7}
+              style={{ ['--dx' as any]: `${(o.x1 - burst.orbs[0].x0) * 1.6}px`, ['--dy' as any]: `${(o.y1 - burst.orbs[0].y0) * 2.6}px`, animationDelay: `${i * 35}ms` }} />)}
+          </g>
+          <circle className={s.gooMain} cx={burst.orbs[0].x0} cy={burst.orbs[0].y0 * 1.78} r="110" fill="url(#gooShine)" />
+        </svg>}
 
         <div className={s.hint}>{menu ? 'Turn · centre to open' : crewOpen ? 'Tilt to look around' : gestureHint[screen]}</div>
         {touch && !motionOk && <button id="holo-tilt" className={s.tiltBtn} onClick={() => { asked.current = false; askMotion(); }}>Enable 3D</button>}
