@@ -89,15 +89,7 @@ export default function EdgeLevers({
         </div>
       )}
 
-      {/* Quick horizontal drag pill: left → Flight globe, right → Next section */}
-      {p && p.mode === 'h' && p.dx > 10 && (
-        <div
-          className={`${s.edgeQuick} ${p.side < 0 ? s.edgeQuickL : s.edgeQuickR} ${p.dx > 52 ? s.edgeQuickOn : ''}`}
-          style={{ top: `clamp(22%, ${p.y}px, 56%)`, transform: `translateY(-50%) translateX(${p.side < 0 ? Math.min(28, p.dx * 0.35) : -Math.min(28, p.dx * 0.35)}px)` }}
-        >
-          {p.side < 0 ? '‹ Flight' : `${nextLabel} ›`}
-        </div>
-      )}
+      {/* Quick horizontal drag pill removed — gesture stays silent and clean */}
     </div>
   );
 }
