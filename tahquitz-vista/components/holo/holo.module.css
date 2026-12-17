@@ -533,3 +533,24 @@
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: ringRun 4.5s linear infinite; }
 /* transitions: smooth solid holographic colour, no dot texture */
 .peelOrb i { background: radial-gradient(circle at 32% 26%, rgba(255,255,255,.9), rgba(255,255,255,0) 32%), conic-gradient(from 200deg, #00AFCB, #7a5cff, #ff8fd8, #7fe3ff, #00AFCB) !important; }
+
+/* =========== v12: calm lists & buttons — plain text, one moving holographic stroke where it matters =========== */
+.info::after { display: none !important; }
+.info, .crewCard, .flash { background: rgba(10,12,40,.35) !important; -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: none !important; }
+.info::before, .crewCard::before, .flash::before { padding: 1.2px !important;
+  background: conic-gradient(from var(--ring), rgba(255,255,255,.08) 0deg, rgba(127,227,255,.9) 40deg, rgba(167,139,255,.9) 80deg, rgba(255,143,216,.85) 120deg, rgba(255,255,255,.08) 170deg, rgba(255,255,255,.08) 360deg) !important;
+  animation: ringRun 5s linear infinite !important; }
+/* rows: just text; the chosen row gets its own travelling stroke, nothing else */
+.info .row { background: none !important; box-shadow: none !important; transform: none; margin: 2px 0; }
+.info .rowOn { background: none !important; box-shadow: none !important; transform: none; }
+.info .rowOn::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none;
+  background: conic-gradient(from var(--ring), rgba(255,255,255,.1), rgba(127,227,255,.95) 50deg, rgba(167,139,255,.95) 100deg, rgba(255,143,216,.9) 150deg, rgba(255,255,255,.1) 200deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: ringRun 3.5s linear infinite; }
+.info .rowNum { opacity: .45; } .info .rowLen { opacity: .45; }
+.infoMeta, .info p, .infoCast, .playRow { transform: none; }
+/* buttons: text with a moving stroke */
+.playBtn, .crewCard button { background: none !important; box-shadow: none !important; color: #fff !important; position: relative; }
+.playBtn::before, .crewCard button::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none;
+  background: conic-gradient(from var(--ring), rgba(255,255,255,.1), rgba(127,227,255,.95) 50deg, rgba(167,139,255,.95) 100deg, rgba(255,143,216,.9) 150deg, rgba(255,255,255,.1) 200deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: ringRun 4s linear infinite; }
+.avatar { background: none !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.7) !important; color: #fff; }
