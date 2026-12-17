@@ -88,16 +88,17 @@ function makePortal() {
         float d = clamp(-vP.z / ${DEPTH.toFixed(2)}, 0., 1.);                 // 0 at the window, 1 at the back
         float hue = atan(vP.y, vP.x) / 6.2832 + 0.55 + uTime * 0.01;
         vec3 wall = iri(hue);
-        vec3 col = mix(wall * 0.95, vec3(0.02, 0.03, 0.12), smoothstep(0.0, 1.0, d) * 0.85);
-        col += (1. - d) * 0.10;                                                 // light spilling in at the opening
+        // dark walls for depth; the holographic colour is only a ~10% whisper, a little stronger right at the opening
+        vec3 base = mix(vec3(0.035, 0.05, 0.16), vec3(0.012, 0.018, 0.07), smoothstep(0.0, 1.0, d));
+        vec3 col = base + wall * (0.10 * (1. - d * 0.7)) + (1. - d) * 0.015;
         gl_FragColor = vec4(col, 1.0); }` });
   const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: {},
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `varying vec2 vUv; void main(){ float r = distance(vUv, vec2(.5, .45)); vec3 c = mix(vec3(.10,.12,.38), vec3(.02,.03,.12), smoothstep(0., .7, r)); gl_FragColor = vec4(c, 1.); }` }));
+    fragmentShader: `varying vec2 vUv; void main(){ float r = distance(vUv, vec2(.5, .45)); vec3 c = mix(vec3(.03,.04,.13), vec3(.01,.015,.06), smoothstep(0., .7, r)); gl_FragColor = vec4(c, 1.); }` }));
   back.position.z = -DEPTH; group.add(back);
   const walls = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); group.add(m); return m; });
   // thin iridescent rim at the window
-  const rimMat = new THREE.MeshBasicMaterial({ color: '#dfe9ff', transparent: true, opacity: 0.85 });
+  const rimMat = new THREE.MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: 0.22 });
   let rim: THREE.Mesh | null = null;
   const fit = (hw: number, hh: number) => {
     const w = hw * (1 - INSET), h = hh * (1 - INSET * hw / hh);
