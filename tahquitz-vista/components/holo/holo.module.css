@@ -646,7 +646,7 @@
 .edgeQuickR { right: 10px; }
 .edgeQuickOn { color: #fff; background: rgba(14,28,90,.82); box-shadow: inset 0 0 0 1.4px #bff3ff, 0 0 24px rgba(127,227,255,.45), 0 12px 28px -8px rgba(0,0,0,.7); }
 
-/* =========== holo2 minimal iOS 27.3 Liquid Glass =========== */
+/* =========== holo2 clean dial centre =========== */
 /* empty dial centre: a pure open glass lens, no text */
 .dialLens { position: absolute; inset: 35%; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle at 32% 24%, rgba(255,255,255,.32), rgba(255,255,255,.04) 48%, rgba(255,255,255,0) 75%);
@@ -654,25 +654,3 @@
   box-shadow: inset 0 0 0 .5px rgba(255,255,255,.38), inset 0 1px 0 rgba(255,255,255,.45), 0 8px 20px -10px rgba(0,0,0,.45); }
 .v2 .dialWindow { inset: 28%; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.55), 0 10px 24px -8px rgba(0,0,0,.55); }
 .v2 .dwArt { opacity: 1; }
-/* ultra-clean Liquid Glass surfaces on holo2 */
-.v2 .pill, .v2 .fullBtn, .v2 .label, .v2 .info, .v2 .crewInfo2 {
-  background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04)) !important;
-  -webkit-backdrop-filter: blur(36px) saturate(2.1) brightness(1.06); backdrop-filter: blur(36px) saturate(2.1) brightness(1.06);
-  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.28), inset 0 1px 0 rgba(255,255,255,.38), 0 14px 32px -16px rgba(0,0,0,.45) !important; }
-.v2 .label { padding: 5px 15px 6px; }
-.v2 .label span { font-size: 9px; letter-spacing: .16em; opacity: .55; }
-.v2 .label b { font-size: 15px; font-weight: 500; }
-.v2 .pill { height: 34px; width: 96px; }
-.v2 .pillDot { top: 11px; left: 12px; width: 10px; height: 10px; }
-.v2 .pillLabel { top: 9px; left: 30px; font-size: 11px; font-weight: 600; letter-spacing: .08em; }
-.v2 .pillLive { width: 146px; }
-.v2 .pillAvatar { width: 24px; height: 24px; top: 5px; left: 5px; font-size: 11px; }
-.v2 .pillEta { width: 24px; height: 24px; top: 5px; right: 5px; }
-.v2 .pillOpen { width: 64%; height: 144px; background: rgba(12,16,46,.52) !important; }
-.v2 .fullBtn { width: 34px; height: 34px; }
-.v2 .fullBtn svg { width: 15px; height: 15px; }
-/* quieter edge indicators & cleaner info card */
-.v2 .leverEdge::after { width: 2px; opacity: .35; }
-.v2 .info { padding: 10px 14px; border-radius: 24px; }
-.v2 .info::before { opacity: .45 !important; }
-.v2 .donut { background: linear-gradient(160deg, rgba(255,255,255,.2), rgba(255,255,255,.04) 55%, rgba(255,255,255,.1)); -webkit-backdrop-filter: blur(32px) saturate(2.1) brightness(1.08); backdrop-filter: blur(32px) saturate(2.1) brightness(1.08); }
