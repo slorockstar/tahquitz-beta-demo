@@ -215,7 +215,7 @@ export default function HandsetHolo2() {
   return (
     <main className={s.page} onClickCapture={askMotion} onTouchEndCapture={askMotion}>
       <h1 className={s.srOnly}>Tahquitz Holo cabin screen</h1>
-      <div className={`${s.stage} ${full ? s.full : ''}`} style={{ ['--hue' as any]: `${tilt.y * 5 + tilt.x * 4}deg`, ['--rx' as any]: `${-tilt.x * 0.35}deg`, ['--ry' as any]: `${tilt.y * 0.35}deg` }}>
+      <div className={`${s.stage} ${s.v2} ${full ? s.full : ''}`} style={{ ['--hue' as any]: `${tilt.y * 5 + tilt.x * 4}deg`, ['--rx' as any]: `${-tilt.x * 0.35}deg`, ['--ry' as any]: `${tilt.y * 0.35}deg` }}>
         <div className={s.blobs} style={{ transform: `translate3d(${-tilt.y * 0.5}px, ${-tilt.x * 0.5}px, 0)` }} aria-hidden><i /><i /><i /></div>
 
         {/* the whole screen is one 3D window */}
@@ -286,10 +286,10 @@ export default function HandsetHolo2() {
 
         <div className={s.hint}>{menu ? 'Turn · centre to open' : crewOpen ? 'Tilt to look around' : gestureHint[screen]}</div>
         {touch && !motionOk && <button id="holo-tilt" className={s.tiltBtn} onClick={() => { asked.current = false; askMotion(); }}>Enable 3D</button>}
-        <Dial2 onTurn={onTurn} onPress={onPress} arc={audio.playing != null || video.playing != null ? (nowT % 180) / 180 : PROGRESS}
-          center={audio.playing != null ? <><img src={AUDIO[audio.idx].art} alt="" className={s.dwArt} /><span className={s.dwCap}>Now playing</span></>
-            : video.playing != null ? <><img src={VIDEO[video.idx].art} alt="" className={s.dwArt} /><span className={s.dwCap}>Now playing</span></>
-            : <><b className={s.dwBig}>{Math.floor(left / 60)}h {String(left % 60).padStart(2, '0')}</b><span className={s.dwCap}>to Hamburg</span></>} />
+        <Dial2 onTurn={onTurn} onPress={onPress} arc={audio.playing != null || video.playing != null ? (nowT % 180) / 180 : undefined}
+          center={audio.playing != null ? <img src={AUDIO[audio.idx].art} alt="" className={s.dwArt} />
+            : video.playing != null ? <img src={VIDEO[video.idx].art} alt="" className={s.dwArt} />
+            : undefined} />
       </div>
     </main>
   );

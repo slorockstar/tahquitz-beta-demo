@@ -60,7 +60,7 @@ export default function Dial2({ onTurn, onPress, center, arc }: { onTurn: (steps
       <div className={s.groove} />
       {arc != null && <svg className={s.dialArc} viewBox="0 0 100 100"><circle cx="50" cy="50" r="40.5" /><circle cx="50" cy="50" r="40.5" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - Math.max(0, Math.min(1, arc))) }} /></svg>}
       <i className={`${s.bead} ${bead.on ? s.beadOn : ''}`} style={{ transform: `rotate(${bead.a + 90}deg) translateY(-25.9cqw)` }} />
-      <div className={s.dialWindow} key={pulse}>{center}</div>
+      {center ? <div className={s.dialWindow} key={pulse}>{center}</div> : <div className={s.dialLens} key={pulse} />}
     </div>
   );
 }
