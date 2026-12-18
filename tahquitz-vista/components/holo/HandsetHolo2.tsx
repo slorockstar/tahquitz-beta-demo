@@ -135,8 +135,8 @@ export default function HandsetHolo2() {
   const go = useCallback((to: Screen) => {
     setMenu(false); if (to === screen) return;
     const b = makeBurst(); setBurst(b);
-    setTimeout(() => { setScreen(to); setEnter(b.enter); setMapOn(false); setZoom(1); }, 700);
-    setTimeout(() => setBurst(x => (x?.key === b.key ? null : x)), 1350);
+    setTimeout(() => { setScreen(to); setEnter(b.enter); setMapOn(false); setZoom(1); }, 860);
+    setTimeout(() => setBurst(x => (x?.key === b.key ? null : x)), 1700);
   }, [screen]);
 
   const isMedia = screen === 'video' || screen === 'audio';
@@ -282,7 +282,7 @@ export default function HandsetHolo2() {
 
         {/* transition: holographic drops drift together, merge (gooey) into one shape that swells over the screen */}
         {/* transition: organic holographic drops fuse into one swelling shape */}
-        {burst && <GooTransition key={burst.key} seed={burst.key} ox={burst.orbs[0].x0} oy={burst.orbs[0].y0} />}
+        {burst && <GooTransition key={burst.key} seed={burst.key} ox={burst.orbs[0].x0} oy={burst.orbs[0].y0} dur={1650} calm />}
 
         <div className={s.hint}>{menu ? 'Turn · centre to open' : crewOpen ? 'Tilt to look around' : gestureHint[screen]}</div>
         {touch && !motionOk && <button id="holo-tilt" className={s.tiltBtn} onClick={() => { asked.current = false; askMotion(); }}>Enable 3D</button>}

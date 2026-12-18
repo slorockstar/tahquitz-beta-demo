@@ -13,9 +13,9 @@ export function middleware(req: NextRequest) {
     if (user === 'demo' && pwd === 'tahquitz2026') {
       return NextResponse.next();
     }
-    // Guest: Tina / pulse2026 — may only open the Pulse and Holo demos
+    // Guest: Tina / pulse2026 — may only open the Pulse, Holo, and Holo 2 demos
     if (user === 'Tina' && pwd === 'pulse2026') {
-      { const p = req.nextUrl.pathname; if (['/demo/pulse', '/demo/holo'].some(a => p === a || p.startsWith(a + '/'))) return NextResponse.next(); }
+      { const p = req.nextUrl.pathname; if (['/demo/pulse', '/demo/holo', '/demo/holo2'].some(a => p === a || p.startsWith(a + '/'))) return NextResponse.next(); }
       return new NextResponse('Not available', { status: 403 });
     }
   }
