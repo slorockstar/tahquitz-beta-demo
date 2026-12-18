@@ -5,7 +5,31 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { createWindowScene, type Tilt } from './holo3d';
-import { iriMat, tickMats } from './holoMat';
+import { iriMat, IRI_VERT, IRI_FN, tickMats } from './holoMat';
+
+// Razor-thin crystal glass sphere shader — matches the sheer translucent Audio pop-up & travelling holographic rim
+const clearGlassMat = () => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.FrontSide,
+  uniforms: { uTime: { value: 0 }, uFocus: { value: 0 } },
+  vertexShader: IRI_VERT,
+  fragmentShader: `uniform float uTime; uniform float uFocus; varying vec3 vN; varying vec3 vV; varying vec3 vW;
+    ${IRI_FN}
+    void main(){
+      vec3 n = normalize(vN), v = normalize(vV);
+      float ndv = clamp(abs(dot(n, v)), 0.0, 1.0);
+      float rim = pow(1.0 - ndv, 4.2);                          // crisp hairline edge, not a thick glow
+      float soft = pow(1.0 - ndv, 1.8) * 0.08;                  // whisper of curved glass depth
+      float spec = pow(max(0.0, dot(reflect(-normalize(vec3(-0.4, 0.7, 0.6)), n), v)), 28.0) * 0.22;
+      float ang = atan(n.y, n.x) / 6.2832 + 0.5 - uTime * 0.14; // travelling highlight around the rim
+      float sweep = 0.25 + 0.75 * smoothstep(0.15, 0.85, fract(ang));
+      vec3 edgeCol = mix(vec3(0.75, 0.85, 1.0), iri(ang * 1.1 + 0.2), 0.75);
+      float bodyA = 0.035 + soft + uFocus * 0.025;
+      float rimA = rim * (0.28 + uFocus * 0.72) * (0.45 + 0.55 * sweep);
+      vec3 col = vec3(0.75, 0.84, 1.0) * (bodyA + spec) + edgeCol * rimA * 1.25;
+      float a = clamp(bodyA + rimA + spec, 0.0, 0.92);
+      gl_FragColor = vec4(col, a);
+    }`,
+});
 
 const PATHS: Record<string, string[]> = {
   home: ['M12 4a8 8 0 1 0 0.01 0Z', 'M4 12h16', 'M12 4c3 3 3 13 0 16', 'M12 4c-3 3-3 13 0 16'],
@@ -39,11 +63,10 @@ export default function Menu3D({ ids, index, tilt, onIndex, onChoose, clear = fa
     const N = ids.length, C = new THREE.Vector3(0, 0.3, 0), STEP = 0.36;
     const spheres = ids.map((id, i) => {
       // same language as the home globe: a see-through iridescent glass shell with a skin of glowing dots
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 64, 48), iriMat({ base: clear ? 0.01 : 0.02, rim: 0.42, scan: false })); m.userData.i = i;
-      // inner glass core: ultra-sheer clear glass when clear=true, navy glass otherwise
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.08, 48, 32), new THREE.MeshPhysicalMaterial(clear
-        ? { color: '#ffffff', roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.08, depthWrite: false }
-        : { color: '#0b1a66', roughness: 0.45, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.4, transparent: true, opacity: 0.7 })); m.add(core);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 64, 48), clear ? clearGlassMat() : iriMat({ base: 0.02, rim: 0.42, scan: false })); m.userData.i = i;
+      if (!clear) {
+        const core = new THREE.Mesh(new THREE.SphereGeometry(0.08, 48, 32), new THREE.MeshPhysicalMaterial({ color: '#0b1a66', roughness: 0.45, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.4, transparent: true, opacity: 0.7 })); m.add(core);
+      }
       const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(id), transparent: true, depthWrite: false, depthTest: false })); icon.scale.setScalar(0.085); icon.renderOrder = 5; m.add(icon);
       // start at a screen edge, stretched like a drop
       const side = i % 2 ? 1 : -1;
@@ -70,8 +93,10 @@ export default function Menu3D({ ids, index, tilt, onIndex, onChoose, clear = fa
         const sx = dir ? 1 + sp * 0.9 : 1 - sp * 0.35, sy = dir ? 1 - sp * 0.35 : 1 + sp * 0.9;
         s.m.scale.set(Math.max(0.01, s.sc * sx), Math.max(0.01, s.sc * sy), Math.max(0.01, s.sc));
         s.m.rotation.y = t * 0.25 + i; s.m.visible = s.sc > 0.02;
-        { const u = (s.m.material as THREE.ShaderMaterial).uniforms; u.uRim.value = (clear ? 0.32 : 0.28) + f * (clear ? 0.62 : 0.75); u.uBoost.value = f * (clear ? 0.22 : 0.35); } // the one you're on glows brightest
-        ((s.m.children.find(c => (c as THREE.Mesh).isMesh && c !== s.icon) as THREE.Mesh)?.material as THREE.MeshPhysicalMaterial | undefined)?.setValues({ opacity: clear ? 0.05 + f * 0.09 : 0.5 + f * 0.35 }); (s.icon.material as THREE.SpriteMaterial).opacity = 0.4 + f * 0.6;
+        const u = (s.m.material as THREE.ShaderMaterial).uniforms;
+        if (clear) { u.uFocus.value = f; }
+        else { u.uRim.value = 0.28 + f * 0.75; u.uBoost.value = f * 0.35; ((s.m.children.find(c => (c as THREE.Mesh).isMesh && c !== s.icon) as THREE.Mesh)?.material as THREE.MeshPhysicalMaterial | undefined)?.setValues({ opacity: 0.5 + f * 0.35 }); }
+        (s.icon.material as THREE.SpriteMaterial).opacity = 0.4 + f * 0.6;
       });
     });
     w.setGestures({
