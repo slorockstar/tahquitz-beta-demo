@@ -18,6 +18,7 @@ export default function Media3D({ arts, index, video, tilt, onIndex, onOpen }: {
     const spine = new THREE.MeshStandardMaterial({ color: '#15182a', roughness: 0.6 });
     const covers = arts.map((src, i) => {
       const tex = loader.load(src); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+      if (video) { tex.repeat.set(0.84, 0.84); tex.offset.set(0.08, 0.08); } // crop out baked-in white poster borders for full-bleed fill
       const front = new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }); // true colours, no lighting wash
       const side = new THREE.MeshStandardMaterial({ color: '#15182a', roughness: 0.6, transparent: true });
       const m = new THREE.Mesh(new THREE.BoxGeometry(W, H, 0.018), [side, side, side, side, front, side]); m.userData.i = i;
