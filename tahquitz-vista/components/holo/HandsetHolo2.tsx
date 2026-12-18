@@ -246,7 +246,7 @@ export default function HandsetHolo2() {
 
         {/* module menu: real glass spheres in 3D */}
         {menu && <div className={s.menu3d}>
-          <Menu3D ids={RING.map(r => r.id)} index={ring} tilt={tilt} onIndex={setRing} onChoose={i => { const r = RING[i]; if (r.id === 'crew') callCrew(); else go(r.id); }} />
+          <Menu3D clear ids={RING.map(r => r.id)} index={ring} tilt={tilt} onIndex={setRing} onChoose={i => { const r = RING[i]; if (r.id === 'crew') callCrew(); else go(r.id); }} />
           <div className={s.menuLabel} key={ring}>{RING[ring].label}</div>
         </div>}
 

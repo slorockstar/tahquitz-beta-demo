@@ -28,7 +28,7 @@ const iconTex = (id: string) => { const c = document.createElement('canvas'); c.
   g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 1.3; g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 0.8;
   (PATHS[id] ?? []).forEach(p => { const P = new Path2D(p); if (id === 'video') g.fill(P); else g.stroke(P); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
-export default function Menu3D({ ids, index, tilt, onIndex, onChoose }: { ids: string[]; index: number; tilt: Tilt; onIndex: (i: number) => void; onChoose: (i: number) => void }) {
+export default function Menu3D({ ids, index, tilt, onIndex, onChoose, clear = false }: { ids: string[]; index: number; tilt: Tilt; onIndex: (i: number) => void; onChoose: (i: number) => void; clear?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const ext = useRef({ index, tilt, onIndex, onChoose }); ext.current = { index, tilt, onIndex, onChoose };
   useEffect(() => {
@@ -39,9 +39,11 @@ export default function Menu3D({ ids, index, tilt, onIndex, onChoose }: { ids: s
     const N = ids.length, C = new THREE.Vector3(0, 0.3, 0), STEP = 0.36;
     const spheres = ids.map((id, i) => {
       // same language as the home globe: a see-through iridescent glass shell with a skin of glowing dots
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 64, 48), iriMat({ base: 0.02, rim: 0.42, scan: false })); m.userData.i = i;
-      // dark glossy core inside the iridescent shell — deep and calm, no dots
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.08, 48, 32), new THREE.MeshPhysicalMaterial({ color: '#0b1a66', roughness: 0.45, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.4, transparent: true, opacity: 0.7 })); m.add(core);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 64, 48), iriMat({ base: clear ? 0.01 : 0.02, rim: 0.42, scan: false })); m.userData.i = i;
+      // inner glass core: ultra-sheer clear glass when clear=true, navy glass otherwise
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.08, 48, 32), new THREE.MeshPhysicalMaterial(clear
+        ? { color: '#ffffff', roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.08, depthWrite: false }
+        : { color: '#0b1a66', roughness: 0.45, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.4, transparent: true, opacity: 0.7 })); m.add(core);
       const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(id), transparent: true, depthWrite: false, depthTest: false })); icon.scale.setScalar(0.085); icon.renderOrder = 5; m.add(icon);
       // start at a screen edge, stretched like a drop
       const side = i % 2 ? 1 : -1;
@@ -68,8 +70,8 @@ export default function Menu3D({ ids, index, tilt, onIndex, onChoose }: { ids: s
         const sx = dir ? 1 + sp * 0.9 : 1 - sp * 0.35, sy = dir ? 1 - sp * 0.35 : 1 + sp * 0.9;
         s.m.scale.set(Math.max(0.01, s.sc * sx), Math.max(0.01, s.sc * sy), Math.max(0.01, s.sc));
         s.m.rotation.y = t * 0.25 + i; s.m.visible = s.sc > 0.02;
-        { const u = (s.m.material as THREE.ShaderMaterial).uniforms; u.uRim.value = 0.28 + f * 0.75; u.uBoost.value = f * 0.35; } // the one you're on glows brightest
-        ((s.m.children.find(c => (c as THREE.Mesh).isMesh && c !== s.icon) as THREE.Mesh)?.material as THREE.MeshPhysicalMaterial | undefined)?.setValues({ opacity: 0.5 + f * 0.35 }); (s.icon.material as THREE.SpriteMaterial).opacity = 0.35 + f * 0.65;
+        { const u = (s.m.material as THREE.ShaderMaterial).uniforms; u.uRim.value = (clear ? 0.32 : 0.28) + f * (clear ? 0.62 : 0.75); u.uBoost.value = f * (clear ? 0.22 : 0.35); } // the one you're on glows brightest
+        ((s.m.children.find(c => (c as THREE.Mesh).isMesh && c !== s.icon) as THREE.Mesh)?.material as THREE.MeshPhysicalMaterial | undefined)?.setValues({ opacity: clear ? 0.05 + f * 0.09 : 0.5 + f * 0.35 }); (s.icon.material as THREE.SpriteMaterial).opacity = 0.4 + f * 0.6;
       });
     });
     w.setGestures({
